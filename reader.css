@@ -1,0 +1,24 @@
+.intro{height:auto;min-height:84px;padding:20px 27px}.intro-art,.intro:after,.intro .eyebrow{display:none}.intro h1{font-size:22px;margin:0 0 5px}.intro p{font-size:13px}.stats{gap:0;background:white;border:1px solid #e5ede8;border-radius:10px;overflow:hidden;margin:13px 0 18px}.stats>div{border:0;border-right:1px solid #edf2ee;border-radius:0;padding:10px 16px;display:flex;align-items:center;justify-content:space-between}.stats>div:last-child{border-right:0}.stats strong{font-size:21px}.stats small{display:none}.research-toolbar{margin-bottom:11px}.reader-count{font-size:13px;color:#6c8c79}.reader-controls{gap:5px}.reader-controls .secondary{padding:7px 9px}.pdf-viewer{overflow:auto;position:relative;overscroll-behavior:contain}.pdf-page{position:relative;margin:10px auto;box-shadow:0 3px 16px #19392b30;background:white}.pdf-page canvas{display:block}.pdf-page .textLayer{position:absolute;inset:0;overflow:hidden;line-height:1;opacity:1}.pdf-page .textLayer span{color:transparent;position:absolute;white-space:pre;cursor:text;transform-origin:0 0}.pdf-page .textLayer ::selection{background:#5b9ddc70}.page-link{background:transparent;border:0;color:#377c5a;font-size:12px;cursor:pointer;padding:5px}.page-link:hover{text-decoration:underline}.reader-action-note{font-size:12px;color:#8aa195;line-height:1.5;margin:7px 20px}.highlight-field{display:block}@media(max-width:750px){.stats{grid-template-columns:repeat(2,1fr)}.stats>div{border-bottom:1px solid #edf2ee}.intro{min-height:0}.reader-controls{gap:6px}}
+.ai-dialog{border:1px solid #e0eae3;border-radius:16px;width:min(680px,94vw);max-height:90vh;padding:0;color:#29483b;box-shadow:0 25px 80px #12271b55}.ai-dialog::backdrop{background:#142d2588}.ai-body{padding:0 24px 24px}.ai-notice{font-size:13px;line-height:1.7;color:#678373;background:#f1f7f2;padding:10px 12px;border-radius:8px}.ai-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:14px}.ai-body .reader-hint{margin:12px 0}.ai-body button:disabled{opacity:.55;cursor:wait}
+
+.ai-settings{border:1px solid #d8e5dc;border-radius:10px;margin:0 0 12px;overflow:hidden}.ai-settings summary{cursor:pointer;padding:12px 14px;font-weight:650;color:#29483b}.ai-settings summary span{font-weight:400;color:#678373;margin-left:8px;font-size:13px}.ai-settings-body{padding:0 14px 14px}.ai-settings-body p{font-size:13px;line-height:1.6;color:#678373}.ai-settings-body .field{margin-top:12px}.ai-settings-body .ai-actions{margin-top:8px}
+
+/* A focused reading desk: paper, translation, and notes remain visible together. */
+body.focus-reading .app{display:block}
+body.focus-reading .sidebar,body.focus-reading .topbar,body.focus-reading .intro,body.focus-reading .stats,body.focus-reading .research-toolbar,body.focus-reading footer,body.focus-reading .mobile-backup{display:none}
+body.focus-reading .page{max-width:none;padding:10px}
+.workspace.reading-mode{grid-template-columns:minmax(400px,1.4fr) minmax(300px,.85fr) minmax(340px,1fr);gap:10px;align-items:stretch}
+.workspace.reading-mode .reader,.workspace.reading-mode .ai-panel,.workspace.reading-mode .detail{grid-row:1;min-width:0;height:calc(100dvh - 20px);max-height:calc(100dvh - 20px);overflow:auto}
+.workspace.reading-mode .reader{grid-column:1;position:static;display:flex;flex-direction:column}
+.workspace.reading-mode .ai-panel{grid-column:2}
+.workspace.reading-mode .detail{grid-column:3}
+.workspace.reading-mode .reader-head{padding:15px 16px 8px}
+.workspace.reading-mode .reader-controls{margin:0 14px}
+.workspace.reading-mode .reader-hint{margin:8px 14px}
+.workspace.reading-mode #pdfFrame{width:calc(100% - 24px);margin:0 12px 12px;min-height:260px;height:auto;flex:1}
+.workspace.reading-mode .pdf-empty{margin:0 12px 12px;flex:1;min-height:300px}
+.ai-panel .dialog-head{padding:15px 16px 5px;gap:8px}.ai-panel .dialog-head h2{font-size:18px}.ai-panel .dialog-head p{line-height:1.5}
+.ai-panel .ai-body{padding:0 16px 20px}.ai-panel .ai-notice{font-size:13px;margin:10px 0}.ai-panel .field{margin-top:14px}.ai-panel .field textarea{min-height:135px}.ai-panel .reader-hint{margin:10px 0;overflow-wrap:anywhere}.translation-actions{display:flex;gap:8px;flex-wrap:wrap}.ai-panel .ai-actions{margin-top:10px}
+@media(max-width:1100px){body.focus-reading .page{padding:10px}.workspace.reading-mode{grid-template-columns:minmax(0,1fr)}.workspace.reading-mode .reader,.workspace.reading-mode .ai-panel,.workspace.reading-mode .detail{grid-column:1;grid-row:auto;height:auto;max-height:none;overflow:visible}.workspace.reading-mode .reader{grid-row:1}.workspace.reading-mode .ai-panel{grid-row:2}.workspace.reading-mode .detail{grid-row:3}.workspace.reading-mode #pdfFrame{flex:none;height:65vh;min-height:360px}.workspace.reading-mode .pdf-empty{min-height:300px}}
+
+#aiStop[hidden]{display:none!important}
