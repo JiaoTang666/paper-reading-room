@@ -22,3 +22,5 @@ body.focus-reading .page{max-width:none;padding:10px}
 @media(max-width:1100px){body.focus-reading .page{padding:10px}.workspace.reading-mode{grid-template-columns:minmax(0,1fr)}.workspace.reading-mode .reader,.workspace.reading-mode .ai-panel,.workspace.reading-mode .detail{grid-column:1;grid-row:auto;height:auto;max-height:none;overflow:visible}.workspace.reading-mode .reader{grid-row:1}.workspace.reading-mode .ai-panel{grid-row:2}.workspace.reading-mode .detail{grid-row:3}.workspace.reading-mode #pdfFrame{flex:none;height:65vh;min-height:360px}.workspace.reading-mode .pdf-empty{min-height:300px}}
 
 #aiStop[hidden]{display:none!important}
+
+#aiConnectLocal[hidden]{display:none!important}
