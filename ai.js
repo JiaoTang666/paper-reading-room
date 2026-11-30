@@ -22,7 +22,7 @@ $('#aiClearConfig').onclick=()=>{aiTabConfig=null;$('#aiKey').value='';$('#aiCon
 $('#aiConnectLocal').onclick=async()=>{
  if(aiBusy)return;const button=$('#aiConnectLocal'),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);button.disabled=true;$('#aiStatus').textContent='正在连接本机助手，浏览器可能请求本地网络访问权限…';
  try{const response=await fetch('http://127.0.0.1:18765/api/config',{mode:'cors',cache:'no-store',redirect:'error',credentials:'omit',targetAddressSpace:'loopback',signal:controller.signal});if(!response.ok)throw Error();const config=await response.json();if(typeof config.token!=='string'||typeof config.configured!=='boolean')throw Error();aiConfig={...config,direct:false,bridge:true};button.textContent='已连接本机助手';showAiDestination()}
- catch{$('#aiStatus').textContent='连接失败：请先启动新版本机助手，并允许浏览器访问本机网络；如已启动，请关闭旧版后重启。'}finally{clearTimeout(timer);button.disabled=false}
+ catch{$('#aiStatus').textContent='连接失败：请先启动新版本机助手，并允许浏览器访问本机网络；如已启动，请关闭旧版后重启。'}finally{clearTimeout(timer);button.disabled=false;if(typeof showPdfTranslateDestination==='function')showPdfTranslateDestination()}
 };
 function setAiSource(text,page){if(!text){toast('请先在 PDF 中选中文字');return}if(text.length>8000){toast('文字超过 8000 字，请分段选取或删减后再翻译');return}$('#aiSource').value=text;aiPage=page;aiResultOwner=null;$('#aiResult').value='';showAiDestination()}
 for(const id of ['aiOpen','translateSelection']){$('#'+id).addEventListener('mousedown',()=>{selectedPdfText=selectedText()});$('#'+id).onclick=()=>{if(aiBusy){toast('请等待当前请求完成');return}setAiSource(selectedPdfText||selectedText(),readingPage)}}
