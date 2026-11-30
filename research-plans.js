@@ -1,0 +1,89 @@
+'use strict';
+// Plans live with their first supporting evidence and travel in existing backups.
+(()=>{
+ const evidenceDialog=$('#evidenceDialog'),question=$('#evidenceQuestion'),evidenceList=$('#evidenceList'),list=$('#researchPlanList'),editor=$('#researchPlanDialog'),form=$('#researchPlanForm'),message=$('#researchPlanStatus');
+ const fields=['title','hypothesis','baseline','variables','metrics','falsification','procedure','state','observation','draft'];
+ const states=['待设计','准备中','验证中','需调整','已完成'];let editing=null;
+ const norm=s=>String(s||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase();
+ function findEvidence(paperId,cardId,evidenceId){
+  const p=papers.find(x=>x.id===paperId),ci=Array.isArray(p?.cards)?p.cards.findIndex(x=>x?.id===cardId):-1,c=ci>=0?p.cards[ci]:null,ei=Array.isArray(c?.researchEvidence)?c.researchEvidence.findIndex(x=>x?.id===evidenceId):-1,e=ei>=0?c.researchEvidence[ei]:null;
+  return p&&c&&e?{p,c,e,ci,ei}:null;
+ }
+ function allPlans(){
+  const found=[];for(const p of papers)for(const c of Array.isArray(p.cards)?p.cards:[])for(const e of Array.isArray(c?.researchEvidence)?c.researchEvidence:[])for(const plan of Array.isArray(e?.researchPlans)?e.researchPlans:[])if(plan&&typeof plan.id==='string')found.push({p,c,e,plan});return found;
+ }
+ function chosenSources(){
+  const q=question.value;if(!q)throw Error('请先选择已有研究问题。');const boxes=[...evidenceList.querySelectorAll('[data-evidence-id]')],sources=[];
+  for(let i=0;i<boxes.length;i++){
+   const box=boxes[i];if(!box.querySelector('[data-evidence-include]')?.checked)continue;
+   const found=findEvidence(box.dataset.paperId,box.dataset.cardId,box.dataset.evidenceId);if(!found||norm(found.e.question)!==norm(q))throw Error('证据已变化，请重新选择研究问题。');
+   const {p,c,e}=found;sources.push({label:'E'+(i+1),paperId:p.id,cardId:c.id,evidenceId:e.id,paperTitle:String(p.title||'未命名论文'),page:String(c.page||''),cardType:String(c.type||'笔记'),excerpt:String(c.text||''),cardThought:String(c.thought||''),stance:String(e.stance||'待核查'),judgment:String(e.note||'')});
+  }
+  if(!sources.length)throw Error('请先在下方勾选至少一条证据。');if(sources.length>12)throw Error('一次最多关联 12 条证据，请减少勾选。');
+  if(JSON.stringify(sources).length>20000)throw Error('证据快照过长，请减少勾选或缩短摘录。');return sources;
+ }
+ function sourceState(source){
+  if(!source||!source.paperId)return '来源未关联，保留原快照';const current=findEvidence(source.paperId,source.cardId,source.evidenceId);if(!current)return '来源已删除，保留原快照';
+  const {p,c,e}=current;return String(p.title||'未命名论文')!==source.paperTitle||String(c.page||'')!==source.page||String(c.text||'')!==source.excerpt||String(c.thought||'')!==source.cardThought||String(e.stance||'待核查')!==source.stance||String(e.note||'')!==source.judgment?'来源已修改，显示创建时的快照':'来源可查看';
+ }
+ function renderPlans(){
+  const q=question.value,items=allPlans().filter(x=>norm(x.e.question)===norm(q));
+  if(!q){list.innerHTML='<div class="research-plan-empty">选择研究问题后，可以创建验证计划。</div>';return}
+  if(!items.length){list.innerHTML='<div class="research-plan-empty">暂无计划。勾选下方证据后，可新建一项可验证的假设。</div>';return}
+  list.innerHTML=items.map(({p,c,e,plan})=>'<article class="research-plan-card" data-plan-paper="'+esc(p.id)+'" data-plan-card="'+esc(c.id||'')+'" data-plan-evidence="'+esc(e.id||'')+'" data-plan-id="'+esc(plan.id)+'"><div class="research-plan-card-head"><strong>'+esc(plan.title||'未命名验证计划')+'</strong><span>'+esc(states.includes(plan.state)?plan.state:'待设计')+'</span></div><p><b>假设：</b>'+esc(plan.hypothesis||'（未填写）')+'</p>'+(plan.observation?'<p><b>当前观察：</b>'+esc(plan.observation)+'</p>':'')+'<details><summary>查看证据快照（'+(Array.isArray(plan.sources)?plan.sources.length:0)+'）</summary><div class="research-plan-source-list">'+(Array.isArray(plan.sources)?plan.sources.map((source,i)=>'<div><div><b>'+esc(source?.label||'证据')+' · '+esc(source?.paperTitle||'未知论文')+'</b> <span>'+esc(source?.page?'第 '+source.page+' 页':'未记录页码')+' · '+esc(sourceState(source))+'</span></div><p>'+esc(source?.excerpt||'（无摘录）')+'</p><button type="button" class="secondary" data-plan-source="'+i+'" '+(!findEvidence(source?.paperId,source?.cardId,source?.evidenceId)?'disabled':'')+'>查看论文</button></div>').join(''):'')+'</div></details><div class="research-plan-card-actions"><button type="button" class="secondary" data-plan-edit>编辑计划</button><button type="button" class="secondary" data-plan-export>导出计划</button><button type="button" class="research-plan-delete" data-plan-delete>删除计划</button></div></article>').join('');
+ }
+ function storageCurrent(){
+  try{const raw=localStorage.getItem(KEY),stored=raw===null?[]:JSON.parse(raw);return Array.isArray(stored)&&JSON.stringify(stored)===JSON.stringify(papers)}catch{return false}
+ }
+ function setPlans(anchor,plans){
+  if(!storageCurrent()){message.textContent='当前页面与已保存数据不一致，请先导出备份并刷新。';return false}if(timer)save();if(!storageCurrent()){message.textContent='笔记保存状态发生变化，请先导出备份并刷新。';return false}
+  const {p,c,e,ci,ei}=anchor,before=p.cards,updated=p.updated,ev=c.researchEvidence.slice(),cards=p.cards.slice();ev[ei]={...e,researchPlans:plans};cards[ci]={...c,researchEvidence:ev};p.cards=cards;p.updated=Date.now();
+  if(!persist()){p.cards=before;p.updated=updated;message.textContent='保存失败，请检查浏览器存储。';return false}render();return true;
+ }
+ function openPlan(plan,anchor,sources,draft){
+  editing={id:plan?.id||null,anchor:{paperId:anchor.p.id,cardId:anchor.c.id,evidenceId:anchor.e.id},question:question.value,sources:plan?.sources||sources,createdAt:plan?.createdAt||null};
+  $('#researchPlanTitle').textContent=plan?'编辑验证计划':'新建验证计划';$('#researchPlanQuestion').textContent=question.value;
+  for(const name of fields)form.elements[name].value=name==='state'?(states.includes(plan?.state)?plan.state:'待设计'):String(plan?.[name]||'');
+  if(!plan&&draft)form.elements.draft.value=draft;
+  $('#researchPlanSources').textContent=editing.sources.map(s=>(s.label||'证据')+' · '+(s.paperTitle||'未知论文')+(s.page?' · 第 '+s.page+' 页':' · 未记录页码')).join('\n');
+  message.textContent='';editor.showModal();form.elements.hypothesis.focus();
+ }
+ function createPlan(fromAi){
+  try{
+   const sources=chosenSources(),anchor=findEvidence(sources[0].paperId,sources[0].cardId,sources[0].evidenceId);if(!anchor)throw Error('首条证据已变化，请重新选择。');
+   const draft=fromAi?$('#evidenceAiOutput').value.trim():'';if(fromAi&&($('#evidenceAiTask').value!=='plan'||!draft))throw Error('请先生成“假设与实验草案”，或选择手动新建。');
+   if(draft.length>12000)throw Error('AI 草稿超过 12000 字，请先导出草稿后手动新建计划。');openPlan(null,anchor,sources,draft);
+  }catch(e){$('#evidenceStatus').textContent=e.message||'无法新建计划。'}
+ }
+ $('#researchPlanNew').onclick=()=>createPlan(false);$('#planFromAi').onclick=()=>createPlan(true);
+ $('#researchPlanClose').onclick=$('#researchPlanCancel').onclick=()=>editor.close();editor.addEventListener('close',()=>{editing=null});
+ form.onsubmit=event=>{
+  event.preventDefault();if(!editing)return;const anchor=findEvidence(editing.anchor.paperId,editing.anchor.cardId,editing.anchor.evidenceId);
+  if(!anchor||norm(anchor.e.question)!==norm(editing.question)){message.textContent='计划归属的证据已变化，请重新创建。';return}
+  const hypothesis=form.elements.hypothesis.value.trim();if(!hypothesis){message.textContent='请先填写可验证的假设。';form.elements.hypothesis.focus();return}
+  const plans=Array.isArray(anchor.e.researchPlans)?anchor.e.researchPlans.slice():[],index=plans.findIndex(x=>x?.id===editing.id);if(editing.id&&index<0){message.textContent='计划已被删除，请刷新后重试。';return}
+  const now=new Date().toISOString(),plan={...(index>=0?plans[index]:{}),id:editing.id||makeId(),sources:editing.sources,createdAt:editing.createdAt||now,updatedAt:now};
+  for(const name of fields)plan[name]=form.elements[name].value.trim();if(!states.includes(plan.state))plan.state='待设计';
+  if(index>=0)plans[index]=plan;else plans.push(plan);if(!setPlans(anchor,plans))return;editor.close();renderPlans();$('#evidenceStatus').textContent='验证计划已保存；请根据实际实验更新状态和观察。';
+ };
+ list.onclick=async event=>{
+  const box=event.target.closest('[data-plan-id]');if(!box)return;const anchor=findEvidence(box.dataset.planPaper,box.dataset.planCard,box.dataset.planEvidence),plan=anchor?.e.researchPlans?.find(x=>x?.id===box.dataset.planId);if(!anchor||!plan){$('#evidenceStatus').textContent='计划来源已变化，请重新选择问题。';return}
+  const sourceButton=event.target.closest('[data-plan-source]');if(sourceButton){
+   const source=plan.sources?.[Number(sourceButton.dataset.planSource)],current=source&&findEvidence(source.paperId,source.cardId,source.evidenceId);if(!current)return;
+   evidenceDialog.close();open(current.p.id);setTab('notes');const page=Number(source.page);
+   if(Number.isInteger(page)&&page>0){await $('#openReader').onclick();if(selected!==current.p.id)return;if(readingDocument&&page<=readingDocument.numPages)await renderPdfPage(page);else toast('请确认已关联原 PDF，或检查页码')}
+   else toast('此证据未记录页码，已打开论文笔记');return;
+  }
+  if(event.target.closest('[data-plan-edit]')){openPlan(plan,anchor,plan.sources||[],'');return}
+  if(event.target.closest('[data-plan-delete]')){if(!confirm('删除此验证计划？证据和摘录仍会保留，此操作不可撤销。'))return;if(!setPlans(anchor,anchor.e.researchPlans.filter(x=>x?.id!==plan.id)))return;renderPlans();$('#evidenceStatus').textContent='验证计划已删除，原证据仍保留。';return}
+  if(event.target.closest('[data-plan-export]')){
+   const labels={hypothesis:'可验证的假设',baseline:'对照 / 基线',variables:'变量与条件',metrics:'评价指标',falsification:'可能推翻假设的结果',procedure:'实验步骤',observation:'当前观察',draft:'AI 草稿 / 个人补充'};
+   let out='# '+(plan.title||'未命名验证计划')+'\n\n研究问题：'+anchor.e.question+'\n\n状态：'+(plan.state||'待设计')+'\n\n创建：'+(plan.createdAt||'')+'\n\n更新：'+(plan.updatedAt||'')+'\n\n计划内容及 AI 建议需要人工核验；状态由使用者填写。\n';
+   for(const [key,label] of Object.entries(labels))out+='\n## '+label+'\n\n'+(plan[key]||'待填写')+'\n';
+   out+='\n## 创建时的证据快照\n';for(const source of Array.isArray(plan.sources)?plan.sources:[])out+='\n### '+(source.label||'证据')+' · '+(source.paperTitle||'未知论文')+(source.page?' · 第 '+source.page+' 页':' · 未记录页码')+'\n\n摘录：'+(source.excerpt||'（无摘录）')+'\n\n原卡片理解：'+(source.cardThought||'')+'\n\n读者判断：'+(source.stance||'待核查')+' · '+(source.judgment||'')+'\n';
+   download(('验证计划-'+(plan.title||anchor.e.question||'未命名')).replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'.md',out,'text/markdown;charset=utf-8');$('#evidenceStatus').textContent='已发起导出；请核对计划与证据快照。';
+  }
+ };
+ for(const id of ['evidenceOpen','evidenceAdd'])$('#'+id).addEventListener('click',()=>renderPlans());
+ question.addEventListener('change',()=>renderPlans());evidenceList.addEventListener('click',()=>renderPlans());
+})();

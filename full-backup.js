@@ -74,6 +74,7 @@ async function restoreFullBackup(data){
  const imported=data.manifest.papers.map(p=>{
   const copy={...p,id:idMap.get(p.id)},file=byPaper.get(p.id);
   if(Array.isArray(p.relations))copy.relations=p.relations.map(r=>r&&typeof r==='object'&&idMap.has(r.target)?{...r,target:idMap.get(r.target)}:r);
+  if(Array.isArray(p.cards))copy.cards=p.cards.map(c=>c&&typeof c==='object'&&Array.isArray(c.researchEvidence)?{...c,researchEvidence:c.researchEvidence.map(e=>e&&typeof e==='object'&&Array.isArray(e.researchPlans)?{...e,researchPlans:e.researchPlans.map(plan=>plan&&typeof plan==='object'&&Array.isArray(plan.sources)?{...plan,sources:plan.sources.map(source=>source&&typeof source==='object'?{...source,paperId:idMap.get(source.paperId)||null}:source)}:plan)}:e)}:c);
   copy.pdfStored=!!file;if(file)copy.pdfName=file.name;return copy;
  });
  const staged=data.manifest.files.map(item=>({id:idMap.get(item.paperId),file:new File([data.entries[item.path]],item.name,{type:'application/pdf'})}));

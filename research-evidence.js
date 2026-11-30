@@ -60,7 +60,8 @@
    else toast('此卡未记录页码，已打开论文笔记');return;
   }
   const removing=!!event.target.closest('[data-evidence-remove]'),saving=!!event.target.closest('[data-evidence-save]');if(!removing&&!saving)return;
-  if(removing&&!confirm('移除此研究问题与摘录的关联？原摘录不会删除。'))return;
+  const planCount=Array.isArray(e.researchPlans)?e.researchPlans.length:0;
+  if(removing&&!confirm('移除此研究问题与摘录的关联？原摘录不会删除。'+(planCount?'保存在此证据上的 '+planCount+' 个验证计划也会删除。':'')))return;
   const stance=box.querySelector('[data-evidence-stance]').value,note=box.querySelector('[data-evidence-note]').value.trim();
   const next=c.researchEvidence.filter(x=>!removing||x?.id!==e.id).map(x=>saving&&x?.id===e.id?{...x,stance:stances.includes(stance)?stance:'待核查',note}:x);
   const cards=p.cards.slice();cards[index]={...c,researchEvidence:next};const oldQuestion=question.value;if(!saveCards(p,cards))return;
