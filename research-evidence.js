@@ -3,7 +3,7 @@
 (()=>{
  const dialog=$('#evidenceDialog'),question=$('#evidenceQuestion'),newQuestion=$('#evidenceNewQuestion'),paper=$('#evidencePaper'),card=$('#evidenceCard'),list=$('#evidenceList'),status=$('#evidenceStatus');
  const stances=['待核查','支持','相反或限制','背景'];
- let prepared=null,evidenceController=null,evidenceBusy=false;
+ let prepared=null,finishedEvidence=null,evidenceController=null,evidenceBusy=false;
  const norm=value=>String(value||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase();
  const short=(value,n=110)=>{const v=String(value||'').replace(/\s+/g,' ').trim();return v.length>n?v.slice(0,n)+'…':v};
  function allEntries(){
@@ -69,7 +69,7 @@
   status.textContent=removing?'已移除关联，原摘录仍保留。':'判断已保存。';
  };
  list.addEventListener('change',event=>{if(event.target.matches('[data-evidence-stance], [data-evidence-note]'))event.target.closest('[data-evidence-id]')?.querySelector('[data-evidence-save]')?.click()});
- function resetEvidencePreview(){prepared=null;$('#evidenceAiInput').value='';$('#evidenceAiOutput').value='';$('#evidenceAiRun').disabled=true;$('#evidenceAiStatus').textContent='内容或选项已变化，请重新预览。'}
+ function resetEvidencePreview(){prepared=null;finishedEvidence=null;$('#evidenceAiInput').value='';$('#evidenceAiOutput').value='';$('#evidenceAiRun').disabled=true;$('#evidenceAiExport').disabled=true;$('#evidenceAiStatus').textContent='内容或选项已变化，请重新预览。'}
  function evidenceSnapshot(){
   const q=question.value,items=allEntries().filter(x=>norm(x.evidence.question)===norm(q)),boxes=[...list.querySelectorAll('[data-evidence-id]')];
   if(!q||!items.length)throw Error('请先选择有证据的研究问题。');
@@ -99,6 +99,7 @@
   return {mode,model:c.model,base:c.base||c.destination,kind:aiConfig.direct?'direct':'bridge',display:(c.base||c.destination)+' · '+c.model+(aiConfig.direct?' · 浏览器直连':' · 本机助手转发')};
  }
  $('#evidenceAiMode').onchange=()=>{$('#evidenceAiModelLabel').hidden=$('#evidenceAiMode').value!=='local';resetEvidencePreview();$('#evidenceAiStatus').textContent='使用方式已切换，请重新预览。'};
+ $('#evidenceAiTask').onchange=()=>{resetEvidencePreview();$('#evidenceAiStatus').textContent='任务已切换，请重新预览。'};
  $('#evidenceAiModel').onchange=()=>{resetEvidencePreview();$('#evidenceAiStatus').textContent='模型已切换，请重新预览。'};
  dialog.addEventListener('input',event=>{if(event.target.matches('[data-evidence-include], [data-evidence-note], [data-evidence-stance], #evidenceNewQuestion'))resetEvidencePreview()});
  dialog.addEventListener('change',event=>{if(event.target.matches('[data-evidence-include], [data-evidence-stance]'))resetEvidencePreview()});
@@ -114,30 +115,40 @@
  };
  $('#evidenceAiPreview').onclick=()=>{
   let snapshot;try{snapshot=evidenceSnapshot()}catch(e){resetEvidencePreview();$('#evidenceAiStatus').textContent=e.message||'无法生成预览。';return}
-  $('#evidenceAiInput').value=snapshot.text;$('#evidenceAiOutput').value='';prepared=null;$('#evidenceAiRun').disabled=true;
-  try{const destination=evidenceDestination();prepared={...snapshot,destination};$('#evidenceAiRun').disabled=false;$('#evidenceAiStatus').textContent='已选择 '+snapshot.labels.length+' 条证据。发送至：'+destination.display+'。请核对预览后再分析。'}
+  $('#evidenceAiInput').value=snapshot.text;$('#evidenceAiOutput').value='';prepared=null;finishedEvidence=null;$('#evidenceAiRun').disabled=true;$('#evidenceAiExport').disabled=true;
+  try{const destination=evidenceDestination(),kind=$('#evidenceAiTask').value;if(!['analysis','plan'].includes(kind))throw Error('请选择支持的任务。');prepared={...snapshot,destination,kind};$('#evidenceAiRun').disabled=false;$('#evidenceAiStatus').textContent='任务：'+(kind==='plan'?'提出假设与实验草案':'梳理证据')+'；已选择 '+snapshot.labels.length+' 条证据。发送至：'+destination.display+'。请核对预览后再分析。'}
   catch(e){$('#evidenceAiStatus').textContent='预览已生成。'+(e.message||'请先配置分析服务。')}
  };
  $('#evidenceAiStop').onclick=()=>{if(evidenceController)evidenceController.abort()};
  $('#evidenceAiRun').onclick=async()=>{
   if(evidenceBusy||!prepared)return;let snapshot,destination;
-  try{snapshot=evidenceSnapshot();destination=evidenceDestination();if(snapshot.text!==prepared.text||JSON.stringify(destination)!==JSON.stringify(prepared.destination))throw Error('证据或服务配置已变化，请重新预览。')}
+  try{snapshot=evidenceSnapshot();destination=evidenceDestination();if(snapshot.text!==prepared.text||JSON.stringify(destination)!==JSON.stringify(prepared.destination)||$('#evidenceAiTask').value!==prepared.kind)throw Error('证据、任务或服务配置已变化，请重新预览。')}
   catch(e){resetEvidencePreview();$('#evidenceAiStatus').textContent=e.message;return}
-  const request=prepared;const controller=new AbortController();evidenceController=controller;evidenceBusy=true;$('#evidenceAiRun').disabled=true;$('#evidenceAiPreview').disabled=true;$('#evidenceAiConnect').disabled=true;$('#evidenceAiStop').hidden=false;$('#evidenceAiOutput').value='';$('#evidenceAiStatus').textContent='正在分析所选证据，请稍候…';
+  const request=prepared;const controller=new AbortController();evidenceController=controller;evidenceBusy=true;finishedEvidence=null;$('#evidenceAiExport').disabled=true;$('#evidenceAiRun').disabled=true;$('#evidenceAiPreview').disabled=true;$('#evidenceAiConnect').disabled=true;$('#evidenceAiStop').hidden=false;$('#evidenceAiOutput').value='';$('#evidenceAiStatus').textContent=request.kind==='plan'?'正在根据证据构思假设和实验草案，请稍候…':'正在分析所选证据，请稍候…';
   try{
-   let result;if(destination.mode==='api'&&aiConfig.direct)result=await requestDirect(aiTabConfig,request.text,'synthesize_evidence',controller.signal);
+   const apiTask=request.kind==='plan'?'plan_evidence':'synthesize_evidence',localTask=request.kind==='plan'?'local_plan':'local_evidence';
+   let result;if(destination.mode==='api'&&aiConfig.direct)result=await requestDirect(aiTabConfig,request.text,apiTask,controller.signal);
    else{
-    const body={text:request.text,task:destination.mode==='local'?'local_evidence':'synthesize_evidence',...(destination.mode==='local'?{model:destination.model}:aiTabConfig?{api:aiTabConfig}:{})};
+    const body={text:request.text,task:destination.mode==='local'?localTask:apiTask,...(destination.mode==='local'?{model:destination.model}:aiTabConfig?{api:aiTabConfig}:{})};
     const response=await fetch(aiConfig.bridge?'http://127.0.0.1:18765/api/assist':'/api/assist',{method:'POST',mode:'cors',targetAddressSpace:aiConfig.bridge?'loopback':undefined,credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json','X-Paper-Token':aiConfig.token},body:JSON.stringify(body),signal:controller.signal});
     const data=await response.json();if(!response.ok)throw Error(data.error||'分析失败');result=data.text;
    }
    if(!dialog.open||controller.signal.aborted)return;
-   if(prepared!==request||evidenceSnapshot().text!==request.text||JSON.stringify(evidenceDestination())!==JSON.stringify(request.destination)){resetEvidencePreview();$('#evidenceAiStatus').textContent='分析期间证据或配置已变化，结果未显示；请重新预览。';return}
+   if(prepared!==request||evidenceSnapshot().text!==request.text||JSON.stringify(evidenceDestination())!==JSON.stringify(request.destination)||$('#evidenceAiTask').value!==request.kind){resetEvidencePreview();$('#evidenceAiStatus').textContent='分析期间证据、任务或配置已变化，结果未显示；请重新预览。';return}
    if(typeof result!=='string'||!result.trim())throw Error('模型未返回文本。');
    $('#evidenceAiOutput').value=result;const cited=[...result.matchAll(/\[E(\d+)\]/gi)].map(x=>'E'+x[1]),unknown=cited.filter(x=>!request.labels.includes(x));
-   $('#evidenceAiStatus').textContent=unknown.length?'结果包含预览中不存在的编号，请勿作为依据；请重新分析并核查。':!cited.length?'结果没有识别到证据编号，无法据此定位来源；请谨慎核查。':'分析已生成。编号仅便于定位，不保证结论正确；请逐条核对原文。';
+   $('#evidenceAiStatus').textContent=unknown.length?'结果包含预览中不存在的编号，请勿作为依据；请重新分析并核查。':!cited.length?'结果没有识别到证据编号，无法据此定位来源；请谨慎核查。':'草稿已生成。编号仅便于定位，不保证结论正确；请逐条核对原文。';
+   finishedEvidence={request,result,warning:$('#evidenceAiStatus').textContent,createdAt:new Date().toISOString()};$('#evidenceAiExport').disabled=false;
   }catch(e){if(dialog.open)$('#evidenceAiStatus').textContent=e.name==='AbortError'?'已停止等待；远程服务可能仍会完成请求并计费。':'分析未完成：'+(e.message||'请检查网络或模型。')}
   finally{evidenceBusy=false;evidenceController=null;$('#evidenceAiPreview').disabled=false;$('#evidenceAiConnect').disabled=false;$('#evidenceAiStop').hidden=true;$('#evidenceAiRun').disabled=!prepared}
+ };
+ $('#evidenceAiExport').onclick=()=>{
+  if(!finishedEvidence)return;const {request,result,warning,createdAt}=finishedEvidence;
+  try{if(prepared!==request||evidenceSnapshot().text!==request.text||$('#evidenceAiTask').value!==request.kind)throw Error('证据或任务已变化，请重新预览并生成草稿。')}
+  catch(e){resetEvidencePreview();$('#evidenceAiStatus').textContent=e.message||'无法核对当前证据。';return}
+  const data=JSON.parse(request.text),ticks=Math.max(3,...[...request.text.matchAll(/`+/g)].map(x=>x[0].length+1)),fence='`'.repeat(ticks),title=request.kind==='plan'?'研究假设与实验草案':'证据分析草稿';
+  const output='# '+title+'\n\n研究问题：'+data.研究问题+'\n\n生成时间：'+createdAt+'\n\n模型：'+request.destination.display+'\n\n> AI 生成的待核查草稿；未自动验证文献、创新性或实验结果。'+warning+'\n\n## AI 草稿\n\n'+result+'\n\n## 发送的证据快照\n\n'+fence+'json\n'+request.text+'\n'+fence+'\n';
+  download((title+'-'+data.研究问题).replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'.md',output,'text/markdown;charset=utf-8');$('#evidenceAiStatus').textContent='已发起导出。草稿与证据快照需人工核对。';
  };
  $('#evidenceExport').onclick=()=>{
   const q=question.value,items=allEntries().filter(x=>norm(x.evidence.question)===norm(q));if(!q||!items.length){status.textContent='请先选择一个已有研究问题。';return}
