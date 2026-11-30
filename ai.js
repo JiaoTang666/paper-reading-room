@@ -1,6 +1,6 @@
 'use strict';
 let aiOwner=null,aiPage=null,aiConfig=null,aiTabConfig=null,aiBusy=false,aiController=null,aiRun=0,aiResultSource='',aiResultPage=null,aiResultOwner=null,selectedPdfText='';
-function selectedText(){const sel=window.getSelection(),layer=$('#pdfTextLayer');return sel&&!sel.isCollapsed&&layer&&layer.contains(sel.anchorNode)&&layer.contains(sel.focusNode)?sel.toString().trim():''}
+function selectedText(){return getPdfSelection()?.text||''}
 function showAiDestination(){const c=aiTabConfig?{configured:true,destination:aiTabConfig.base,model:aiTabConfig.model,mode:aiTabConfig.mode}:aiConfig;const via=aiConfig?.direct?'浏览器直连':aiConfig?.bridge?'本机助手转发':'本机服务转发';$('#aiStatus').textContent=c?.configured?'发送至：'+c.destination+' · 模型：'+c.model+' · '+via+'。确认原文后点击翻译。':(c?.error||'请先配置 API。')+' 展开“API 设置”配置。'}
 async function openAiPanel(){
  if(aiOwner!==selected){if(aiController)aiController.abort();aiRun++;aiOwner=selected;aiPage=null;aiResultOwner=null;$('#aiSource').value='';$('#aiResult').value=''}
@@ -25,7 +25,7 @@ $('#aiConnectLocal').onclick=async()=>{
  catch{$('#aiStatus').textContent='连接失败：请先启动新版本机助手，并允许浏览器访问本机网络；如已启动，请关闭旧版后重启。'}finally{clearTimeout(timer);button.disabled=false;if(typeof showPdfTranslateDestination==='function')showPdfTranslateDestination()}
 };
 function setAiSource(text,page){if(!text){toast('请先在 PDF 中选中文字');return}if(text.length>8000){toast('文字超过 8000 字，请分段选取或删减后再翻译');return}$('#aiSource').value=text;aiPage=page;aiResultOwner=null;$('#aiResult').value='';showAiDestination()}
-for(const id of ['aiOpen','translateSelection']){$('#'+id).addEventListener('mousedown',()=>{selectedPdfText=selectedText()});$('#'+id).onclick=()=>{if(aiBusy){toast('请等待当前请求完成');return}setAiSource(selectedPdfText||selectedText(),readingPage)}}
+let selectedPdfCapture=null;for(const id of ['aiOpen','translateSelection']){$('#'+id).addEventListener('mousedown',()=>{selectedPdfCapture=getPdfSelection();selectedPdfText=selectedPdfCapture?.text||''});$('#'+id).onclick=()=>{if(aiBusy){toast('请等待当前请求完成');return}if(selectedPdfCapture?.mayCrossColumns&&typeof showSelectionReview==='function'){showSelectionReview(readingSelectionFromPdfSelection(selectedPdfCapture));return}setAiSource(selectedPdfText||selectedText(),readingPage)}}
 $('#translatePage').onclick=async()=>{if(!readingDocument){toast('请先打开 PDF');return}if(aiBusy)return;const doc=readingDocument,page=readingPage,owner=selected;try{const content=await(await doc.getPage(page)).getTextContent();if(doc!==readingDocument||page!==readingPage||owner!==selected)return;const text=content.items.map(x=>x.str+(x.hasEOL?'\n':' ')).join('').trim();if(!text){toast('本页没有可提取的文字，扫描版 PDF 暂不支持 OCR');return}setAiSource(text,page)}catch{toast('无法提取本页文字，请尝试选择文字')}};
 $('#aiSource').addEventListener('input',()=>{aiPage=null;aiResultOwner=null;$('#aiResult').value=''});
 $('#aiStop').onclick=()=>{if(aiController)aiController.abort()};
