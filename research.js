@@ -4,6 +4,34 @@ fields.push('topics','identifier','affiliations','impactFactor');
 const oldRender=render,oldOpen=open;let pdfUrl=null,pdfOwner=null,topic='';
 function getPaper(){return papers.find(p=>p.id===selected)}
 function makeId(){return globalThis.crypto?.randomUUID?.()||'item-'+Date.now()+'-'+Math.random().toString(36).slice(2)}
+// Move plans within the same atomic paper save before their current evidence is removed.
+function preparePlanRelocation(isRemoved){
+ const current=()=>{const raw=localStorage.getItem(KEY);return raw===null?'[]':raw};
+ if(saveError||JSON.stringify(papers)!==JSON.stringify(JSON.parse(current())))throw Error('当前页面与已保存笔记不一致，请先导出备份并刷新。');
+ if(timer)save();
+ const baseline=current();if(JSON.stringify(papers)!==JSON.stringify(JSON.parse(baseline)))throw Error('当前笔记未能保存，请先导出备份并刷新。');
+ const copy=JSON.parse(JSON.stringify(papers)),entries=[];
+ for(const p of copy)for(const [ci,c] of (Array.isArray(p.cards)?p.cards:[]).entries())for(const e of Array.isArray(c?.researchEvidence)?c.researchEvidence:[])if(e&&typeof e==='object')entries.push({p,c,ci,e,removed:isRemoved(p,c,e,ci)});
+ const norm=x=>String(x||'').normalize('NFKC').replace(/\s+/g,' ').trim().toLocaleLowerCase();let moved=0;
+ for(const item of entries.filter(x=>x.removed)){
+  const plans=Array.isArray(item.e.researchPlans)?item.e.researchPlans:[];if(!plans.length)continue;
+  const candidates=entries.filter(x=>!x.removed&&norm(x.e.question)&&norm(x.e.question)===norm(item.e.question));
+  if(!candidates.length)throw Error('该来源保存着验证计划，但此研究问题没有其他证据可接手。请先关联另一条证据，或先导出并删除计划，再删除此来源。');
+  for(const plan of plans){
+   const target=candidates.find(x=>Array.isArray(plan?.sources)&&plan.sources.some(s=>s?.paperId===x.p.id&&s?.cardId===x.c.id&&s?.evidenceId===x.e.id))||candidates[0];
+   if(!Array.isArray(target.e.researchPlans))target.e.researchPlans=[];
+   if(plan?.id&&target.e.researchPlans.some(x=>x?.id===plan.id))throw Error('计划 ID 冲突，无法安全转移。请先导出备份并检查。');
+   target.e.researchPlans.push(plan);moved++;
+  }
+  item.e.researchPlans=[];
+ }
+ return {copy,baseline,moved};
+}
+function commitPlanRelocation(prepared,mutate){
+ if((localStorage.getItem(KEY)??'[]')!==prepared.baseline)throw Error('操作期间笔记发生变化，请先导出备份并刷新。');
+ const before=papers;mutate(prepared.copy);papers=prepared.copy;
+ if(!persist()){papers=before;throw Error('保存失败，未删除来源；请检查浏览器存储。')}
+}
 function refreshTopics(){const el=$('#topicFilter'),topics=[...new Set(papers.flatMap(p=>String(p.topics||'').split(/[,，]/).map(s=>s.trim()).filter(Boolean)))].sort((a,b)=>a.localeCompare(b,'zh'));el.innerHTML='<option value="">全部专题</option>'+topics.map(t=>`<option value="${esc(t)}">${esc(t)}</option>`).join('');if(!topics.includes(topic))topic='';el.value=topic}
 render=function(){oldRender();refreshTopics();if(topic){document.querySelectorAll('#list [data-id]').forEach(el=>{const p=papers.find(x=>x.id===el.dataset.id);el.hidden=!String(p?.topics||'').split(/[,，]/).map(s=>s.trim()).includes(topic)});$('#listCount').textContent=document.querySelectorAll('#list [data-id]:not([hidden])').length}const list=$('#highlightsList');const cardHtml=papers.flatMap(p=>(Array.isArray(p.cards)?p.cards:[]).filter(c=>c&&typeof c==='object'&&(c.text||c.thought)).map(c=>`<div class="insight" data-open="${esc(p.id)}" role="button" tabindex="0"><h3>✦ ${esc(p.title||'未命名论文')} · ${esc(c.type||'亮点')}</h3><div class="meta">${c.page?'第 '+esc(c.page)+' 页 · ':''}${esc(p.venue||'')}</div><p>${esc(c.text||'')}${c.thought?'\n\n我的理解：'+esc(c.thought):''}</p></div>`)).join('');if(cardHtml){if(!papers.some(p=>String(p.highlight||'').trim()))list.innerHTML='';list.insertAdjacentHTML('beforeend',cardHtml)}$('#highlights').textContent=papers.reduce((n,p)=>n+(String(p.highlight||'').trim()?1:0)+(Array.isArray(p.cards)?p.cards.filter(c=>c&&(c.text||c.thought)).length:0),0)};
 open=function(id){if(pdfOwner&&pdfOwner!==id)closeReader();oldOpen(id);showCards()};
@@ -12,7 +40,7 @@ $('#topicFilter').onchange=e=>{topic=e.target.value;render()};
 $('#addCard').onclick=()=>{if(timer)save();const p=getPaper();if(!p)return;if(!Array.isArray(p.cards))p.cards=[];p.cards.push({id:makeId(),type:'创新点',page:$('#workspace').classList.contains('reading-mode')?$('#pdfPage').value:'',text:'',thought:''});p.updated=Date.now();persist();showCards();render();$('#cardList textarea')?.focus()};
 $('#cardList').addEventListener('input',e=>{e.stopPropagation();let el=e.target.closest('[data-key]'),box=e.target.closest('[data-index]'),p=getPaper();if(!el||!box||!p?.cards?.[Number(box.dataset.index)])return;p.cards[Number(box.dataset.index)][el.dataset.key]=el.value;p.updated=Date.now();persist()});
 $('#cardList').addEventListener('change',e=>{e.stopPropagation();let el=e.target.closest('[data-key]'),box=e.target.closest('[data-index]'),p=getPaper();if(!el||!box||!p?.cards?.[Number(box.dataset.index)])return;p.cards[Number(box.dataset.index)][el.dataset.key]=el.value;p.updated=Date.now();persist();render()});
-$('#cardList').onclick=e=>{const button=e.target.closest('.delete-card'),box=e.target.closest('[data-index]'),p=getPaper();if(!button||!box||!p)return;const existing=p.cards?.[Number(box.dataset.index)],entries=Array.isArray(existing?.researchEvidence)?existing.researchEvidence:[],count=entries.length,planCount=entries.reduce((n,e)=>n+(Array.isArray(e?.researchPlans)?e.researchPlans.length:0),0);if(confirm('删除这张亮点卡？'+(count?'此卡关联的 '+count+' 条研究证据也会删除。':'')+(planCount?'保存在其中的 '+planCount+' 个验证计划也会删除。':'')+'此操作不可撤销。')){p.cards.splice(Number(box.dataset.index),1);persist();showCards();render()}};
+$('#cardList').onclick=e=>{const button=e.target.closest('.delete-card'),box=e.target.closest('[data-index]'),p=getPaper();if(!button||!box||!p)return;const index=Number(box.dataset.index),existing=p.cards?.[index];if(!existing)return;const count=Array.isArray(existing.researchEvidence)?existing.researchEvidence.length:0;let prepared;try{prepared=preparePlanRelocation((paper,card,entry,ci)=>paper.id===p.id&&ci===index)}catch(err){alert(err.message);return}if(!confirm('删除这张亮点卡？'+(count?'此卡关联的 '+count+' 条研究证据也会删除。':'')+(prepared.moved?'其中的 '+prepared.moved+' 个验证计划将转移到同一问题的其他证据，原证据快照保留。':'')+'此操作不可撤销。'))return;try{commitPlanRelocation(prepared,copy=>copy.find(x=>x.id===p.id).cards.splice(index,1));showCards();render()}catch(err){alert(err.message)}};
 function closeReader(){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=null;pdfOwner=null;$('#workspace').classList.remove('reading-mode');$('#reader').classList.add('hidden');$('#pdfFrame').classList.add('hidden');$('#pdfFrame').removeAttribute('src');$('#pdfEmpty').classList.remove('hidden');$('#pdfFile').value='';$('#pdfStatus').textContent='选择 PDF 后可在此对照笔记；文件不会上传，也不会自动保存，重新打开需再次选择。'}
 $('#openReader').onclick=()=>{if(!getPaper())return;pdfOwner=selected;$('#pdfPage').value=String(getPaper().pdfPage||1);$('#workspace').classList.add('reading-mode');$('#reader').classList.remove('hidden');setTab('notes')};$('#closeReader').onclick=closeReader;$('#selectPdf').onclick=()=>$('#pdfFile').click();
 $('#pdfFile').onchange=e=>{const file=e.target.files?.[0];if(!file)return;if(file.type!=='application/pdf'&&!file.name.toLowerCase().endsWith('.pdf')){toast('请选择 PDF 文件');return}if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(file);pdfOwner=selected;$('#pdfStatus').textContent=`${file.name} · 文件仅在本次阅读中使用；笔记备份不包含 PDF`;$('#pdfEmpty').classList.add('hidden');$('#pdfFrame').classList.remove('hidden');$('#gotoPage').click()};

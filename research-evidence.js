@@ -60,10 +60,14 @@
    else toast('此卡未记录页码，已打开论文笔记');return;
   }
   const removing=!!event.target.closest('[data-evidence-remove]'),saving=!!event.target.closest('[data-evidence-save]');if(!removing&&!saving)return;
-  const planCount=Array.isArray(e.researchPlans)?e.researchPlans.length:0;
-  if(removing&&!confirm('移除此研究问题与摘录的关联？原摘录不会删除。'+(planCount?'保存在此证据上的 '+planCount+' 个验证计划也会删除。':'')))return;
+  if(removing){
+   let prepared;try{prepared=preparePlanRelocation((paper,card,entry)=>paper.id===p.id&&card.id===c.id&&entry.id===e.id)}catch(err){status.textContent=err.message;return}
+   if(!confirm('移除此研究问题与摘录的关联？原摘录不会删除。'+(prepared.moved?'其中的 '+prepared.moved+' 个验证计划将转移到同一问题的其他证据，原证据快照保留。':'')))return;
+   try{commitPlanRelocation(prepared,copy=>{const cp=copy.find(x=>x.id===p.id),cc=cp.cards.find(x=>x?.id===c.id);cc.researchEvidence=cc.researchEvidence.filter(x=>x?.id!==e.id);cp.updated=Date.now()})}catch(err){status.textContent=err.message;return}
+   const oldQuestion=question.value;render();questionOptions(oldQuestion);showEntries();resetEvidencePreview();status.textContent=prepared.moved?'已移除关联，验证计划已转移，原摘录仍保留。':'已移除关联，原摘录仍保留。';return;
+  }
   const stance=box.querySelector('[data-evidence-stance]').value,note=box.querySelector('[data-evidence-note]').value.trim();
-  const next=c.researchEvidence.filter(x=>!removing||x?.id!==e.id).map(x=>saving&&x?.id===e.id?{...x,stance:stances.includes(stance)?stance:'待核查',note}:x);
+  const next=c.researchEvidence.map(x=>saving&&x?.id===e.id?{...x,stance:stances.includes(stance)?stance:'待核查',note}:x);
   const cards=p.cards.slice();cards[index]={...c,researchEvidence:next};const oldQuestion=question.value;if(!saveCards(p,cards))return;
   if(removing){questionOptions(oldQuestion);showEntries()}
   resetEvidencePreview();
