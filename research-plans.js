@@ -63,14 +63,29 @@
  }
  function resetRunForm(){
   runEditing=null;runForm.reset();const d=new Date();runForm.elements.date.value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
-  $('#experimentFormTitle').textContent='记录一次尝试';$('#experimentNew').hidden=true;runStatus.textContent='';
+  $('#experimentFormTitle').textContent='记录一次尝试';$('#experimentFormSummary').textContent='添加实验记录';$('#experimentNew').hidden=true;runStatus.textContent='';
  }
  function showRuns(){
   const current=runPlan();if(!current){runList.textContent='计划来源已变化，请关闭后重新打开。';return}
   const runs=(Array.isArray(current.plan.runs)?current.plan.runs:[]).filter(x=>x&&typeof x.id==='string').slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
-  runList.innerHTML=runs.length?runs.map(run=>'<article class="experiment-entry" data-run-id="'+esc(run.id)+'"><div class="experiment-entry-head"><strong>'+esc(run.title||'未命名尝试')+'</strong><span>'+esc(run.date||'未记录日期')+' · '+esc(verdicts.includes(run.verdict)?run.verdict:'尚无结论')+'</span></div>'+(run.setup?'<p><b>条件与配置：</b>'+esc(run.setup)+'</p>':'')+'<p><b>指标与观察：</b>'+esc(run.result||'（未填写）')+'</p>'+(run.artifact?'<p><b>数据 / 代码 / 结果位置：</b>'+esc(run.artifact)+'</p>':'')+(run.next?'<p><b>局限与下一步：</b>'+esc(run.next)+'</p>':'')+'<div class="experiment-entry-actions"><button type="button" class="secondary" data-run-edit>编辑</button><button type="button" class="research-plan-delete" data-run-delete>删除</button></div></article>').join(''):'<p class="experiment-empty">还没有实验记录。每次尝试都可单独保存，方便之后比较。</p>';
+  runList.innerHTML=runs.length?runs.map(run=>'<details class="experiment-entry" data-run-id="'+esc(run.id)+'"><summary class="experiment-entry-head"><strong>'+esc(run.title||'未命名尝试')+'</strong><span>'+esc(run.date||'未记录日期')+' · '+esc(verdicts.includes(run.verdict)?run.verdict:'尚无结论')+'</span></summary><div class="experiment-entry-content">'+(run.setup?'<p><b>条件与配置：</b>'+esc(run.setup)+'</p>':'')+'<p><b>指标与观察：</b>'+esc(run.result||'（未填写）')+'</p>'+(run.artifact?'<p><b>数据 / 代码 / 结果位置：</b>'+esc(run.artifact)+'</p>':'')+(run.next?'<p><b>局限与下一步：</b>'+esc(run.next)+'</p>':'')+'<div class="experiment-entry-actions"><button type="button" class="secondary" data-run-edit>编辑</button><button type="button" class="research-plan-delete" data-run-delete>删除</button></div></div></details>').join(''):'<p class="experiment-empty">还没有实验记录。每次尝试都可单独保存，方便之后比较。</p>';
+  updateRunComparison(runs);
  }
- function openRuns(plan,anchor){runOwner={paperId:anchor.p.id,cardId:anchor.c.id,evidenceId:anchor.e.id,planId:plan.id};$('#experimentPlanName').textContent=plan.title||'未命名验证计划';resetRunForm();showRuns();runDialog.showModal()}
+ function updateRunComparison(runs){
+  const a=$('#experimentCompareA'),b=$('#experimentCompareB'),oldA=a.value,oldB=b.value;
+  const options=runs.map(run=>'<option value="'+esc(run.id)+'">'+esc((run.date||'未记录日期')+' · '+(run.title||'未命名尝试'))+'</option>').join('');a.innerHTML=b.innerHTML=options;
+  a.disabled=b.disabled=runs.length<2;a.value=runs.some(x=>x.id===oldA)?oldA:(runs[0]?.id||'');b.value=runs.some(x=>x.id===oldB)?oldB:(runs[1]?.id||'');renderRunComparison();
+ }
+ function renderRunComparison(){
+  const current=runPlan(),runs=Array.isArray(current?.plan.runs)?current.plan.runs:[],a=runs.find(x=>x?.id===$('#experimentCompareA').value),b=runs.find(x=>x?.id===$('#experimentCompareB').value),target=$('#experimentCompareResult');
+  if(!a||!b||runs.length<2){target.innerHTML='<p class="experiment-compare-note">至少保存两条实验记录后才能对比。</p>';return}
+  if(a.id===b.id){target.innerHTML='<p class="experiment-compare-note">请选择两条不同的记录。</p>';return}
+  const rows=[['条件与配置','setup'],['指标与观察','result'],['对假设的判断','verdict'],['数据 / 代码 / 结果位置','artifact'],['局限与下一步','next']];
+  const title=x=>esc((x.date||'未记录日期')+' · '+(x.title||'未命名尝试'));
+  target.innerHTML='<div class="experiment-compare-scroll"><table><thead><tr><th scope="col">比较项目</th><th scope="col">'+title(a)+'</th><th scope="col">'+title(b)+'</th></tr></thead><tbody>'+rows.map(([label,key])=>'<tr><th scope="row">'+esc(label)+'</th><td>'+esc(a[key]||'未填写')+'</td><td>'+esc(b[key]||'未填写')+'</td></tr>').join('')+'</tbody></table></div>';
+ }
+ $('#experimentCompareA').onchange=$('#experimentCompareB').onchange=renderRunComparison;
+ function openRuns(plan,anchor){runOwner={paperId:anchor.p.id,cardId:anchor.c.id,evidenceId:anchor.e.id,planId:plan.id};$('#experimentPlanName').textContent=plan.title||'未命名验证计划';$('#experimentCompare').open=false;$('#experimentFormPanel').open=false;$('#experimentCompareA').innerHTML=$('#experimentCompareB').innerHTML='';resetRunForm();showRuns();runDialog.showModal()}
  $('#experimentClose').onclick=()=>runDialog.close();runDialog.addEventListener('close',()=>{runOwner=null;runEditing=null});$('#experimentNew').onclick=resetRunForm;
  runForm.onsubmit=event=>{
   event.preventDefault();const current=runPlan();if(!current){runStatus.textContent='计划来源已变化，请关闭后重新打开。';return}
@@ -83,7 +98,7 @@
  };
  runList.onclick=event=>{
   const box=event.target.closest('[data-run-id]'),current=runPlan();if(!box||!current)return;const runs=Array.isArray(current.plan.runs)?current.plan.runs:[],run=runs.find(x=>x?.id===box.dataset.runId);if(!run){runStatus.textContent='记录已变化，请重新打开。';return}
-  if(event.target.closest('[data-run-edit]')){runEditing=run.id;for(const name of runFields)runForm.elements[name].value=name==='verdict'?(verdicts.includes(run[name])?run[name]:'尚无结论'):String(run[name]||'');$('#experimentFormTitle').textContent='编辑本次尝试';$('#experimentNew').hidden=false;runStatus.textContent='';runForm.elements.date.focus();return}
+  if(event.target.closest('[data-run-edit]')){runEditing=run.id;for(const name of runFields)runForm.elements[name].value=name==='verdict'?(verdicts.includes(run[name])?run[name]:'尚无结论'):String(run[name]||'');$('#experimentFormTitle').textContent='编辑本次尝试';$('#experimentFormSummary').textContent='编辑实验记录';$('#experimentNew').hidden=false;$('#experimentFormPanel').open=true;runStatus.textContent='';runForm.elements.date.focus();return}
   if(event.target.closest('[data-run-delete]')){if(!confirm('删除这条实验记录？此操作不可撤销。'))return;const plans=current.anchor.e.researchPlans.map(x=>x?.id===current.plan.id?{...x,runs:runs.filter(r=>r?.id!==run.id),updatedAt:new Date().toISOString()}:x);if(!setPlans(current.anchor,plans,runStatus))return;if(runEditing===run.id)resetRunForm();showRuns();renderPlans();runStatus.textContent='实验记录已删除。'}
  };
  $('#researchPlanNew').onclick=()=>createPlan(false);$('#planFromAi').onclick=()=>createPlan(true);
