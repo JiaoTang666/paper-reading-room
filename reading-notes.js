@@ -18,8 +18,9 @@ function captureReadingSelection(){
  selectionTools.hidden=false;selectionTools.style.left=Math.max(8,Math.min(window.innerWidth-230,rect.left))+'px';selectionTools.style.top=Math.max(8,rect.top-48)+'px';
 }
 $('#pdfFrame').addEventListener('mouseup',()=>setTimeout(captureReadingSelection,0));
-$('#pdfFrame').addEventListener('keyup',e=>{if(e.shiftKey)captureReadingSelection()});
+$('#pdfFrame').addEventListener('keyup',e=>{if(e.shiftKey||e.key==='Shift')captureReadingSelection()});
 $('#pdfFrame').addEventListener('scroll',hideSelectionTools);
+document.addEventListener('pointerdown',e=>{if(!selectionTools.contains(e.target)&&!$('#pdfFrame').contains(e.target))hideSelectionTools()});
 selectionTools.addEventListener('mousedown',e=>e.preventDefault());
 selectionTools.addEventListener('click',e=>{
  const action=e.target.closest('[data-selection-action]')?.dataset.selectionAction,selection=selectedReadingText;
@@ -61,6 +62,7 @@ function renderReadingNotePins(){
  });
 }
 const renderPageBeforeReadingNotes=renderPdfPage;
-renderPdfPage=async function(n){hideSelectionTools();const result=await renderPageBeforeReadingNotes(n);renderReadingNotePins();return result};
+renderPdfPage=async function(n){hideSelectionTools();const result=await renderPageBeforeReadingNotes(n);renderReadingNotePins();const hint=$('.pdf-note-hint'),layer=$('#pdfTextLayer');if(hint&&readingDocument&&layer)hint.textContent=layer.textContent.trim()?'选中正文后，可直接翻译或添加便签。':'本页没有可选文字，可能是扫描图片；需要先进行 OCR。';return result};
+for(const type of ['input','change','click'])$('#cardList').addEventListener(type,()=>renderReadingNotePins());
 const closeReaderBeforeReadingNotes=closeReader;
 closeReader=function(){hideSelectionTools();if(noteDialog.open)closeReadingNote();closeReaderBeforeReadingNotes()};
