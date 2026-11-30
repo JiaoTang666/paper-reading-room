@@ -30,15 +30,15 @@
   const q=question.value,items=allPlans().filter(x=>norm(x.e.question)===norm(q));
   if(!q){list.innerHTML='<div class="research-plan-empty">选择研究问题后，可以创建验证计划。</div>';return}
   if(!items.length){list.innerHTML='<div class="research-plan-empty">暂无计划。勾选下方证据后，可新建一项可验证的假设。</div>';return}
-  list.innerHTML=items.map(({p,c,e,plan})=>'<article class="research-plan-card" data-plan-paper="'+esc(p.id)+'" data-plan-card="'+esc(c.id||'')+'" data-plan-evidence="'+esc(e.id||'')+'" data-plan-id="'+esc(plan.id)+'"><div class="research-plan-card-head"><strong>'+esc(plan.title||'未命名验证计划')+'</strong><span>'+esc(states.includes(plan.state)?plan.state:'待设计')+'</span></div><p><b>假设：</b>'+esc(plan.hypothesis||'（未填写）')+'</p>'+(plan.observation?'<p><b>当前观察：</b>'+esc(plan.observation)+'</p>':'')+'<details><summary>查看证据快照（'+(Array.isArray(plan.sources)?plan.sources.length:0)+'）</summary><div class="research-plan-source-list">'+(Array.isArray(plan.sources)?plan.sources.map((source,i)=>'<div><div><b>'+esc(source?.label||'证据')+' · '+esc(source?.paperTitle||'未知论文')+'</b> <span>'+esc(source?.page?'第 '+source.page+' 页':'未记录页码')+' · '+esc(sourceState(source))+'</span></div><p>'+esc(source?.excerpt||'（无摘录）')+'</p><button type="button" class="secondary" data-plan-source="'+i+'" '+(!findEvidence(source?.paperId,source?.cardId,source?.evidenceId)?'disabled':'')+'>查看论文</button></div>').join(''):'')+'</div></details><div class="research-plan-card-actions"><button type="button" class="secondary" data-plan-edit>编辑计划</button><button type="button" class="secondary" data-plan-export>导出计划</button><button type="button" class="research-plan-delete" data-plan-delete>删除计划</button></div></article>').join('');
+  list.innerHTML=items.map(({p,c,e,plan})=>'<article class="research-plan-card" data-plan-paper="'+esc(p.id)+'" data-plan-card="'+esc(c.id||'')+'" data-plan-evidence="'+esc(e.id||'')+'" data-plan-id="'+esc(plan.id)+'"><div class="research-plan-card-head"><strong>'+esc(plan.title||'未命名验证计划')+'</strong><span>'+esc(states.includes(plan.state)?plan.state:'待设计')+'</span></div><p><b>假设：</b>'+esc(plan.hypothesis||'（未填写）')+'</p>'+(plan.observation?'<p><b>当前观察：</b>'+esc(plan.observation)+'</p>':'')+'<details><summary>查看证据快照（'+(Array.isArray(plan.sources)?plan.sources.length:0)+'）</summary><div class="research-plan-source-list">'+(Array.isArray(plan.sources)?plan.sources.map((source,i)=>'<div><div><b>'+esc(source?.label||'证据')+' · '+esc(source?.paperTitle||'未知论文')+'</b> <span>'+esc(source?.page?'第 '+source.page+' 页':'未记录页码')+' · '+esc(sourceState(source))+'</span></div><p>'+esc(source?.excerpt||'（无摘录）')+'</p><button type="button" class="secondary" data-plan-source="'+i+'" '+(!findEvidence(source?.paperId,source?.cardId,source?.evidenceId)?'disabled':'')+'>查看论文</button></div>').join(''):'')+'</div></details><div class="research-plan-card-actions"><button type="button" class="secondary" data-plan-runs>实验记录（'+(Array.isArray(plan.runs)?plan.runs.length:0)+'）</button><button type="button" class="secondary" data-plan-edit>编辑计划</button><button type="button" class="secondary" data-plan-export>导出计划</button><button type="button" class="research-plan-delete" data-plan-delete>删除计划</button></div></article>').join('');
  }
  function storageCurrent(){
   try{const raw=localStorage.getItem(KEY),stored=raw===null?[]:JSON.parse(raw);return Array.isArray(stored)&&JSON.stringify(stored)===JSON.stringify(papers)}catch{return false}
  }
- function setPlans(anchor,plans){
-  if(!storageCurrent()){message.textContent='当前页面与已保存数据不一致，请先导出备份并刷新。';return false}if(timer)save();if(!storageCurrent()){message.textContent='笔记保存状态发生变化，请先导出备份并刷新。';return false}
+ function setPlans(anchor,plans,errorTarget=message){
+  if(!storageCurrent()){errorTarget.textContent='当前页面与已保存数据不一致，请先导出备份并刷新。';return false}if(timer)save();if(!storageCurrent()){errorTarget.textContent='笔记保存状态发生变化，请先导出备份并刷新。';return false}
   const {p,c,e,ci,ei}=anchor,before=p.cards,updated=p.updated,ev=c.researchEvidence.slice(),cards=p.cards.slice();ev[ei]={...e,researchPlans:plans};cards[ci]={...c,researchEvidence:ev};p.cards=cards;p.updated=Date.now();
-  if(!persist()){p.cards=before;p.updated=updated;message.textContent='保存失败，请检查浏览器存储。';return false}render();return true;
+  if(!persist()){p.cards=before;p.updated=updated;errorTarget.textContent='保存失败，请检查浏览器存储。';return false}render();return true;
  }
  function openPlan(plan,anchor,sources,draft){
   editing={id:plan?.id||null,anchor:{paperId:anchor.p.id,cardId:anchor.c.id,evidenceId:anchor.e.id},question:question.value,sources:plan?.sources||sources,createdAt:plan?.createdAt||null};
@@ -55,6 +55,37 @@
    if(draft.length>12000)throw Error('AI 草稿超过 12000 字，请先导出草稿后手动新建计划。');openPlan(null,anchor,sources,draft);
   }catch(e){$('#evidenceStatus').textContent=e.message||'无法新建计划。'}
  }
+ const runDialog=$('#experimentDialog'),runForm=$('#experimentForm'),runList=$('#experimentList'),runStatus=$('#experimentStatus');
+ const runFields=['date','title','setup','result','verdict','artifact','next'],verdicts=['尚无结论','初步支持','初步不支持','结果不确定'];let runOwner=null,runEditing=null;
+ function runPlan(){
+  if(!runOwner)return null;const anchor=findEvidence(runOwner.paperId,runOwner.cardId,runOwner.evidenceId),plan=anchor?.e.researchPlans?.find(x=>x?.id===runOwner.planId);
+  return anchor&&plan?{anchor,plan}:null;
+ }
+ function resetRunForm(){
+  runEditing=null;runForm.reset();const d=new Date();runForm.elements.date.value=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+  $('#experimentFormTitle').textContent='记录一次尝试';$('#experimentNew').hidden=true;runStatus.textContent='';
+ }
+ function showRuns(){
+  const current=runPlan();if(!current){runList.textContent='计划来源已变化，请关闭后重新打开。';return}
+  const runs=(Array.isArray(current.plan.runs)?current.plan.runs:[]).filter(x=>x&&typeof x.id==='string').slice().sort((a,b)=>String(b.date||'').localeCompare(String(a.date||''))||String(b.createdAt||'').localeCompare(String(a.createdAt||'')));
+  runList.innerHTML=runs.length?runs.map(run=>'<article class="experiment-entry" data-run-id="'+esc(run.id)+'"><div class="experiment-entry-head"><strong>'+esc(run.title||'未命名尝试')+'</strong><span>'+esc(run.date||'未记录日期')+' · '+esc(verdicts.includes(run.verdict)?run.verdict:'尚无结论')+'</span></div>'+(run.setup?'<p><b>条件与配置：</b>'+esc(run.setup)+'</p>':'')+'<p><b>指标与观察：</b>'+esc(run.result||'（未填写）')+'</p>'+(run.artifact?'<p><b>数据 / 代码 / 结果位置：</b>'+esc(run.artifact)+'</p>':'')+(run.next?'<p><b>局限与下一步：</b>'+esc(run.next)+'</p>':'')+'<div class="experiment-entry-actions"><button type="button" class="secondary" data-run-edit>编辑</button><button type="button" class="research-plan-delete" data-run-delete>删除</button></div></article>').join(''):'<p class="experiment-empty">还没有实验记录。每次尝试都可单独保存，方便之后比较。</p>';
+ }
+ function openRuns(plan,anchor){runOwner={paperId:anchor.p.id,cardId:anchor.c.id,evidenceId:anchor.e.id,planId:plan.id};$('#experimentPlanName').textContent=plan.title||'未命名验证计划';resetRunForm();showRuns();runDialog.showModal()}
+ $('#experimentClose').onclick=()=>runDialog.close();runDialog.addEventListener('close',()=>{runOwner=null;runEditing=null});$('#experimentNew').onclick=resetRunForm;
+ runForm.onsubmit=event=>{
+  event.preventDefault();const current=runPlan();if(!current){runStatus.textContent='计划来源已变化，请关闭后重新打开。';return}
+  const date=runForm.elements.date.value,result=runForm.elements.result.value.trim();if(!date||!result){runStatus.textContent='请填写日期和实际观察。';return}
+  const runs=Array.isArray(current.plan.runs)?current.plan.runs.slice():[],index=runs.findIndex(x=>x?.id===runEditing);if(runEditing&&index<0){runStatus.textContent='这条记录已不存在，请重新打开。';return}
+  const now=new Date().toISOString(),run={...(index>=0?runs[index]:{}),id:runEditing||makeId(),createdAt:index>=0?runs[index].createdAt:now,updatedAt:now};
+  for(const name of runFields)run[name]=runForm.elements[name].value.trim();if(!verdicts.includes(run.verdict))run.verdict='尚无结论';
+  if(index>=0)runs[index]=run;else runs.push(run);const plans=current.anchor.e.researchPlans.map(x=>x?.id===current.plan.id?{...x,runs,updatedAt:now}:x);
+  if(!setPlans(current.anchor,plans,runStatus))return;resetRunForm();showRuns();renderPlans();runStatus.textContent='已保存本次记录；判断需结合原始数据自行核对。';
+ };
+ runList.onclick=event=>{
+  const box=event.target.closest('[data-run-id]'),current=runPlan();if(!box||!current)return;const runs=Array.isArray(current.plan.runs)?current.plan.runs:[],run=runs.find(x=>x?.id===box.dataset.runId);if(!run){runStatus.textContent='记录已变化，请重新打开。';return}
+  if(event.target.closest('[data-run-edit]')){runEditing=run.id;for(const name of runFields)runForm.elements[name].value=name==='verdict'?(verdicts.includes(run[name])?run[name]:'尚无结论'):String(run[name]||'');$('#experimentFormTitle').textContent='编辑本次尝试';$('#experimentNew').hidden=false;runStatus.textContent='';runForm.elements.date.focus();return}
+  if(event.target.closest('[data-run-delete]')){if(!confirm('删除这条实验记录？此操作不可撤销。'))return;const plans=current.anchor.e.researchPlans.map(x=>x?.id===current.plan.id?{...x,runs:runs.filter(r=>r?.id!==run.id),updatedAt:new Date().toISOString()}:x);if(!setPlans(current.anchor,plans,runStatus))return;if(runEditing===run.id)resetRunForm();showRuns();renderPlans();runStatus.textContent='实验记录已删除。'}
+ };
  $('#researchPlanNew').onclick=()=>createPlan(false);$('#planFromAi').onclick=()=>createPlan(true);
  $('#researchPlanClose').onclick=$('#researchPlanCancel').onclick=()=>editor.close();editor.addEventListener('close',()=>{editing=null});
  form.onsubmit=event=>{
@@ -74,12 +105,14 @@
    if(Number.isInteger(page)&&page>0){await $('#openReader').onclick();if(selected!==current.p.id)return;if(readingDocument&&page<=readingDocument.numPages)await renderPdfPage(page);else toast('请确认已关联原 PDF，或检查页码')}
    else toast('此证据未记录页码，已打开论文笔记');return;
   }
+  if(event.target.closest('[data-plan-runs]')){openRuns(plan,anchor);return}
   if(event.target.closest('[data-plan-edit]')){openPlan(plan,anchor,plan.sources||[],'');return}
-  if(event.target.closest('[data-plan-delete]')){if(!confirm('删除此验证计划？证据和摘录仍会保留，此操作不可撤销。'))return;if(!setPlans(anchor,anchor.e.researchPlans.filter(x=>x?.id!==plan.id)))return;renderPlans();$('#evidenceStatus').textContent='验证计划已删除，原证据仍保留。';return}
+  if(event.target.closest('[data-plan-delete]')){const count=Array.isArray(plan.runs)?plan.runs.length:0;if(!confirm('删除此验证计划？'+(count?'其中 '+count+' 条实验记录也会删除。':'')+'证据和摘录仍会保留，此操作不可撤销。'))return;if(!setPlans(anchor,anchor.e.researchPlans.filter(x=>x?.id!==plan.id)))return;renderPlans();$('#evidenceStatus').textContent='验证计划已删除，原证据仍保留。';return}
   if(event.target.closest('[data-plan-export]')){
    const labels={hypothesis:'可验证的假设',baseline:'对照 / 基线',variables:'变量与条件',metrics:'评价指标',falsification:'可能推翻假设的结果',procedure:'实验步骤',observation:'当前观察',draft:'AI 草稿 / 个人补充'};
    let out='# '+(plan.title||'未命名验证计划')+'\n\n研究问题：'+anchor.e.question+'\n\n状态：'+(plan.state||'待设计')+'\n\n创建：'+(plan.createdAt||'')+'\n\n更新：'+(plan.updatedAt||'')+'\n\n计划内容及 AI 建议需要人工核验；状态由使用者填写。\n';
    for(const [key,label] of Object.entries(labels))out+='\n## '+label+'\n\n'+(plan[key]||'待填写')+'\n';
+   out+='\n## 实验记录\n';for(const run of Array.isArray(plan.runs)?plan.runs:[])if(run)out+='\n### '+(run.date||'未记录日期')+' · '+(run.title||'未命名尝试')+'\n\n对假设的判断：'+(run.verdict||'尚无结论')+'\n\n条件与配置：'+(run.setup||'')+'\n\n指标与观察：'+(run.result||'')+'\n\n数据 / 代码 / 结果位置：'+(run.artifact||'')+'\n\n局限与下一步：'+(run.next||'')+'\n';
    out+='\n## 创建时的证据快照\n';for(const source of Array.isArray(plan.sources)?plan.sources:[])out+='\n### '+(source.label||'证据')+' · '+(source.paperTitle||'未知论文')+(source.page?' · 第 '+source.page+' 页':' · 未记录页码')+'\n\n摘录：'+(source.excerpt||'（无摘录）')+'\n\n原卡片理解：'+(source.cardThought||'')+'\n\n读者判断：'+(source.stance||'待核查')+' · '+(source.judgment||'')+'\n';
    download(('验证计划-'+(plan.title||anchor.e.question||'未命名')).replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'.md',out,'text/markdown;charset=utf-8');$('#evidenceStatus').textContent='已发起导出；请核对计划与证据快照。';
   }
