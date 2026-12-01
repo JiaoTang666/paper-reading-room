@@ -3,6 +3,11 @@
 function normalizePdfSelection(text){
  return String(text||'').replace(/\r\n?/g,'\n').replace(/\u00ad/g,'').split(/\n\s*\n/).map(p=>p.split('\n').map(line=>line.trim()).filter(Boolean).join(' ')).filter(Boolean).join('\n\n').trim();
 }
+function samePdfSelectionText(a,b){return typeof a==='string'&&typeof b==='string'&&!!a.trim()&&a.replace(/\s+/gu,' ').trim()===b.replace(/\s+/gu,' ').trim()}
+function anchorForReviewedSelection(draft,text){
+ const anchor=draft?.sourceAnchor;
+ return anchor&&anchor.quote===draft.text&&samePdfSelectionText(draft.text,text)?{...anchor,quote:text}:null;
+}
 function selectionMayCrossColumns(rectangles,pageWidth){
  if(!Number.isFinite(pageWidth)||pageWidth<=0)return false;
  const rects=Array.from(rectangles||[]).filter(r=>r&&r.width>1&&r.height>1&&Number.isFinite(r.left)&&Number.isFinite(r.top)).sort((a,b)=>a.top-b.top||a.left-b.left),lines=[];

@@ -8,7 +8,7 @@ const noteDialog=document.createElement('dialog');noteDialog.className='reading-
 noteDialog.innerHTML='<form method="dialog"><div class="reading-note-head"><strong>阅读便签</strong><button type="button" class="reading-note-close" aria-label="关闭">×</button></div><p class="reading-note-page"></p><blockquote class="reading-note-quote"></blockquote><label>我的备注<textarea class="reading-note-input" maxlength="6000" placeholder="写下你的理解、疑问或灵感…"></textarea></label><div class="reading-note-actions"><button type="button" class="reading-note-delete">删除</button><span></span><button type="button" class="reading-note-cancel">取消</button><button type="button" class="reading-note-save">保存便签</button></div></form>';
 document.body.append(noteDialog);
 const selectionReview=document.createElement('dialog');selectionReview.className='selection-review-dialog';
-selectionReview.innerHTML='<div class="selection-review-head"><div><strong>校对选区</strong><p>校对后保存笔记时，原始选区也会保留。</p></div><button type="button" class="reading-note-close" data-review-close aria-label="关闭">×</button></div><div class="selection-review-body"><p class="selection-review-warning" hidden>选区可能跨越两栏，请对照原文检查并删除无关内容。</p><label>选中的文字<textarea class="selection-review-text" maxlength="8000" aria-label="选中的文字"></textarea></label><div class="selection-review-clean"><button type="button" class="secondary" data-review-clean>整理换行</button><button type="button" class="secondary" data-review-restore>恢复原文</button><span>整理换行不会自动删除普通连字符。</span></div><p class="selection-review-status" role="status" aria-live="polite"></p><div class="selection-review-actions"><button type="button" class="secondary" data-review-note>添加便签</button><button type="button" class="secondary" data-review-excerpt>保存摘录</button><button type="button" class="primary" data-review-translate>送入翻译</button></div></div>';
+selectionReview.innerHTML='<div class="selection-review-head"><div><strong>校对选区</strong><p>请对照原文检查文字与定位状态。</p></div><button type="button" class="reading-note-close" data-review-close aria-label="关闭">×</button></div><div class="selection-review-body"><p class="selection-review-warning" hidden>选区可能跨越两栏，请对照原文检查并删除无关内容。</p><label>选中的文字<textarea class="selection-review-text" maxlength="8000" aria-label="选中的文字"></textarea></label><div class="selection-review-clean"><button type="button" class="secondary" data-review-clean>整理换行</button><button type="button" class="secondary" data-review-restore>恢复原文</button><span>整理换行不会自动删除普通连字符。</span></div><p class="selection-review-status" role="status" aria-live="polite"></p><div class="selection-review-actions"><button type="button" class="secondary" data-review-note>添加便签</button><button type="button" class="secondary" data-review-excerpt>保存摘录</button><button type="button" class="primary" data-review-translate>送入翻译</button></div></div>';
 document.body.append(selectionReview);
 let selectedReadingText=null,editingReadingNote=null,reviewedSelection=null;
 const hideSelectionTools=()=>{selectionTools.hidden=true;selectedReadingText=null};
@@ -35,21 +35,24 @@ selectionTools.addEventListener('click',e=>{
 });
 function showSelectionReview(selection){
  if(!selection||!selection.text||selection.text.length>8000){toast('选区为空或超过 8000 字，请缩小选区');return}
- reviewedSelection={...selection};selectionReview.querySelector('.selection-review-text').value=selection.text;selectionReview.querySelector('.selection-review-warning').hidden=!selection.mayCrossColumns;selectionReview.querySelector('.selection-review-status').textContent='';selectionReview.showModal();selectionReview.querySelector('.selection-review-text').focus();
+ reviewedSelection={...selection};selectionReview.querySelector('.selection-review-text').value=selection.text;selectionReview.querySelector('.selection-review-warning').hidden=!selection.mayCrossColumns;showSelectionReviewStatus();selectionReview.showModal();selectionReview.querySelector('.selection-review-text').focus();
 }
 selectionReview.querySelector('[data-review-close]').onclick=()=>selectionReview.close();
 selectionReview.addEventListener('close',()=>{reviewedSelection=null});
-selectionReview.querySelector('[data-review-clean]').onclick=()=>{const field=selectionReview.querySelector('.selection-review-text');field.value=normalizePdfSelection(field.value);selectionReview.querySelector('.selection-review-status').textContent='已整理换行，请对照原文确认。'};
-selectionReview.querySelector('[data-review-restore]').onclick=()=>{if(reviewedSelection)selectionReview.querySelector('.selection-review-text').value=reviewedSelection.text;selectionReview.querySelector('.selection-review-status').textContent='已恢复原始选区。'};
+function showSelectionReviewStatus(){const text=selectionReview.querySelector('.selection-review-text').value.trim(),status=selectionReview.querySelector('.selection-review-status');if(!reviewedSelection||!text){status.textContent='';return}status.textContent=anchorForReviewedSelection(reviewedSelection,text)?'已保留原文精确位置。':'选区文字已变化或位置不可确认；保存后可跳转页码，精确定位需重新选择原文。'}
+selectionReview.querySelector('.selection-review-text').addEventListener('input',showSelectionReviewStatus);
+selectionReview.querySelector('[data-review-clean]').onclick=()=>{const field=selectionReview.querySelector('.selection-review-text');field.value=normalizePdfSelection(field.value);showSelectionReviewStatus()};
+selectionReview.querySelector('[data-review-restore]').onclick=()=>{if(reviewedSelection)selectionReview.querySelector('.selection-review-text').value=reviewedSelection.text;showSelectionReviewStatus()};
 selectionReview.addEventListener('click',event=>{
  const action=event.target.closest('[data-review-note],[data-review-excerpt],[data-review-translate]');if(!action)return;
  const draft=reviewedSelection,text=selectionReview.querySelector('.selection-review-text').value.trim(),status=selectionReview.querySelector('.selection-review-status');
  if(!draft||selected!==draft.owner||readingDocument!==draft.doc||readingPage!==draft.page){status.textContent='论文或页面已变化，请重新选区。';return}
  if(!text){status.textContent='请先保留需要使用的文字。';return}
- if(action.hasAttribute('data-review-translate')){selectionReview.close();setAiSource(text,draft.page,text===draft.text?draft.sourceAnchor:null);$('#aiDialog').scrollTo({top:0,behavior:'smooth'});toast('已送入翻译区');return}
- if(action.hasAttribute('data-review-note')){selectionReview.close();showReadingNote({...draft,text,sourceAnchor:text===draft.text?draft.sourceAnchor:null,originalSelection:draft.text!==text?draft.text:undefined,id:null,thought:''});return}
+ const sourceAnchor=anchorForReviewedSelection(draft,text);
+ if(action.hasAttribute('data-review-translate')){selectionReview.close();setAiSource(text,draft.page,sourceAnchor);$('#aiDialog').scrollTo({top:0,behavior:'smooth'});toast('已送入翻译区');return}
+ if(action.hasAttribute('data-review-note')){selectionReview.close();showReadingNote({...draft,text,sourceAnchor,originalSelection:draft.text!==text?draft.text:undefined,id:null,thought:''});return}
  const p=getPaper();if(!p){status.textContent='论文已变化，请重新选区。';return}const previous=p.cards,updated=p.updated;
- p.cards=[...(Array.isArray(p.cards)?p.cards:[]),{id:makeId(),type:'原文摘录',page:String(draft.page),text,thought:'',...(draft.text!==text?{originalSelection:draft.text}:draft.sourceAnchor?{sourceAnchor:draft.sourceAnchor}:{})}];p.updated=Date.now();
+ p.cards=[...(Array.isArray(p.cards)?p.cards:[]),{id:makeId(),type:'原文摘录',page:String(draft.page),text,thought:'',...(draft.text!==text?{originalSelection:draft.text}:{}),...(sourceAnchor?{sourceAnchor}:{})}];p.updated=Date.now();
  if(!persist()){p.cards=previous;p.updated=updated;status.textContent='摘录未保存，请检查浏览器存储。';return}
  selectionReview.close();showCards();render();setTab('notes');toast('已保存摘录和页码');
 });
@@ -92,7 +95,25 @@ function renderReadingNotePins(){
 }
 const showCardsBeforeSelectionReview=showCards;showCards=function(){
  showCardsBeforeSelectionReview();const p=getPaper();if(!p||!Array.isArray(p.cards))return;
- document.querySelectorAll('#cardList [data-index]').forEach(box=>{const card=p.cards[Number(box.dataset.index)];if(!card?.originalSelection||card.originalSelection===card.text)return;const details=document.createElement('details'),summary=document.createElement('summary'),content=document.createElement('p');details.className='original-selection';summary.textContent='查看校对前的原始选区';content.textContent=card.originalSelection;details.append(summary,content);box.append(details)});
+ document.querySelectorAll('#cardList [data-index]').forEach(box=>{
+  const index=Number(box.dataset.index),card=p.cards[index];if(!card)return;
+  if(card.originalSelection&&card.originalSelection!==card.text){const details=document.createElement('details'),summary=document.createElement('summary'),content=document.createElement('p');details.className='original-selection';summary.textContent='查看校对前的原始选区';content.textContent=card.originalSelection;details.append(summary,content);box.append(details)}
+  const details=document.createElement('details'),summary=document.createElement('summary'),help=document.createElement('p'),button=document.createElement('button'),status=document.createElement('p');
+  details.className='source-relink';summary.textContent='关联原文位置';help.textContent='先展开此处，再在当前 PDF 中选中与笔记原文相同的文字，点击下方按钮。允许换行和空格不同。';button.type='button';button.className='secondary';button.textContent='将选区关联到这条笔记';status.className='source-relink-status';status.setAttribute('role','status');
+  button.addEventListener('mousedown',event=>event.preventDefault());
+  button.onclick=()=>{
+   if(selected!==p.id||getPaper()!==p||p.cards[index]!==card){status.textContent='论文或笔记已变化，请重新操作。';return}
+   const selection=getPdfSelection();if(!selection||!readingDocument||pdfOwner!==p.id){status.textContent='请先在当前论文的 PDF 中选中文字。';return}
+   if(selection.mayCrossColumns){status.textContent='选区可能跨栏，请重新选择同一段原文。';return}
+   if(!samePdfSelectionText(selection.text,card.text)){status.textContent='选中文字与笔记原文不一致，请重新选择；只有空格或换行可以不同。';return}
+   if(!selection.sourceAnchor){status.textContent='无法确认 PDF 或选区位置，请重新打开 PDF 后再试。';return}
+   const previous=p.cards,updated=p.updated,notes=p.cards.slice(),relocated={...card,page:String(readingPage),sourceAnchor:{...selection.sourceAnchor,quote:card.text.trim()}};
+   if(card.type==='便签'){const point=readingSelectionFromPdfSelection(selection);relocated.anchor={x:point.x,y:point.y}}
+   notes[index]=relocated;p.cards=notes;p.updated=Date.now();if(!persist()){p.cards=previous;p.updated=updated;status.textContent='关联未保存，请检查浏览器存储。';return}
+   showCards();render();renderReadingNotePins();toast('已关联原文位置，可点击“定位原文”');
+  };
+  details.append(summary,help,button,status);box.append(details);
+ });
 };
 const renderPageBeforeReadingNotes=renderPdfPage;
 renderPdfPage=async function(n){hideSelectionTools();const result=await renderPageBeforeReadingNotes(n);renderReadingNotePins();const hint=$('.pdf-note-hint'),layer=$('#pdfTextLayer');if(hint&&readingDocument&&layer)hint.textContent=layer.textContent.trim()?'选中正文后，可直接翻译或添加便签。':'本页没有可选文字，可能是扫描图片；需要先进行 OCR。';return result};

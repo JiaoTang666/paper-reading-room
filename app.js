@@ -24,7 +24,7 @@ function paperSearchSnippet(p,q){
 }
 async function openSearchMatch(id){
  const p=papers.find(item=>item.id===id),q=$('#search').value.trim().toLowerCase(),hit=p&&paperSearchMatch(p,q);open(id);if(!hit)return;
- if(hit.tab)setTab(hit.tab);
+ if(hit.tab)setTab(hit.tab);if(hit.tab==='notes'&&hit.kind!=='card'){const notes=document.querySelector('.structured-notes');if(notes)notes.open=true}
  if(hit.kind==='card'){const card=document.querySelector('#cardList [data-index="'+hit.index+'"]');card?.scrollIntoView({block:'nearest',behavior:'smooth'})}
  if(hit.kind==='bookmark'){
   await $('#openReader').onclick();if(selected!==id)return;$('#pdfBookmarks').open=true;
