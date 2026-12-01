@@ -18,5 +18,5 @@ function applyReadingLayout(layout,savePreference=true){
 }
 document.querySelectorAll('button[data-reading-layout]').forEach(button=>button.addEventListener('click',()=>applyReadingLayout(button.dataset.readingLayout)));
 const setAiSourceBeforeReadingLayout=setAiSource;
-setAiSource=function(text,page){if(text&&readingLayout!=='all')applyReadingLayout('all');return setAiSourceBeforeReadingLayout(text,page)};
+setAiSource=function(text,page,anchor=null){if(text&&readingLayout!=='all')applyReadingLayout('all');return setAiSourceBeforeReadingLayout(text,page,anchor)};
 applyReadingLayout(readingLayout,false);

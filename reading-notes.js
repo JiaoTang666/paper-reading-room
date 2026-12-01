@@ -19,7 +19,7 @@ function captureReadingSelection(){
  selectionTools.querySelector('.selection-warning').hidden=!selection.mayCrossColumns;
  selectionTools.hidden=false;const width=selectionTools.offsetWidth;selectionTools.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left))+'px';selectionTools.style.top=Math.max(8,rect.top-selectionTools.offsetHeight-6)+'px';
 }
-function readingSelectionFromPdfSelection(selection){const {rect,pageRect}=selection;return {text:selection.text,page:readingPage,owner:selected,doc:readingDocument,mayCrossColumns:selection.mayCrossColumns,x:Math.max(0,Math.min(1,(rect.right-pageRect.left)/pageRect.width)),y:Math.max(0,Math.min(1,(rect.top-pageRect.top)/pageRect.height))}}
+function readingSelectionFromPdfSelection(selection){const {rect,pageRect}=selection;return {text:selection.text,page:readingPage,owner:selected,doc:readingDocument,mayCrossColumns:selection.mayCrossColumns,sourceAnchor:selection.sourceAnchor||null,x:Math.max(0,Math.min(1,(rect.right-pageRect.left)/pageRect.width)),y:Math.max(0,Math.min(1,(rect.top-pageRect.top)/pageRect.height))}}
 $('#pdfFrame').addEventListener('mouseup',()=>setTimeout(captureReadingSelection,0));
 $('#pdfFrame').addEventListener('keyup',e=>{if(e.shiftKey||e.key==='Shift')captureReadingSelection()});
 $('#pdfFrame').addEventListener('scroll',hideSelectionTools);
@@ -29,7 +29,7 @@ selectionTools.addEventListener('click',e=>{
  const action=e.target.closest('[data-selection-action]')?.dataset.selectionAction,selection=selectedReadingText;
  if(!action||!selection||selection.owner!==selected)return;
  if(action==='review'||selection.mayCrossColumns){showSelectionReview(selection);hideSelectionTools();return}
- if(action==='translate'){setAiSource(selection.text,selection.page);$('#aiDialog').scrollTo({top:0,behavior:'smooth'});toast('已送入翻译区')}
+ if(action==='translate'){setAiSource(selection.text,selection.page,selection.sourceAnchor);$('#aiDialog').scrollTo({top:0,behavior:'smooth'});toast('已送入翻译区')}
  else showReadingNote({...selection,id:null,thought:''});
  hideSelectionTools();
 });
@@ -46,10 +46,10 @@ selectionReview.addEventListener('click',event=>{
  const draft=reviewedSelection,text=selectionReview.querySelector('.selection-review-text').value.trim(),status=selectionReview.querySelector('.selection-review-status');
  if(!draft||selected!==draft.owner||readingDocument!==draft.doc||readingPage!==draft.page){status.textContent='论文或页面已变化，请重新选区。';return}
  if(!text){status.textContent='请先保留需要使用的文字。';return}
- if(action.hasAttribute('data-review-translate')){selectionReview.close();setAiSource(text,draft.page);$('#aiDialog').scrollTo({top:0,behavior:'smooth'});toast('已送入翻译区');return}
- if(action.hasAttribute('data-review-note')){selectionReview.close();showReadingNote({...draft,text,originalSelection:draft.text!==text?draft.text:undefined,id:null,thought:''});return}
+ if(action.hasAttribute('data-review-translate')){selectionReview.close();setAiSource(text,draft.page,text===draft.text?draft.sourceAnchor:null);$('#aiDialog').scrollTo({top:0,behavior:'smooth'});toast('已送入翻译区');return}
+ if(action.hasAttribute('data-review-note')){selectionReview.close();showReadingNote({...draft,text,sourceAnchor:text===draft.text?draft.sourceAnchor:null,originalSelection:draft.text!==text?draft.text:undefined,id:null,thought:''});return}
  const p=getPaper();if(!p){status.textContent='论文已变化，请重新选区。';return}const previous=p.cards,updated=p.updated;
- p.cards=[...(Array.isArray(p.cards)?p.cards:[]),{id:makeId(),type:'原文摘录',page:String(draft.page),text,thought:'',...(draft.text!==text?{originalSelection:draft.text}:{})}];p.updated=Date.now();
+ p.cards=[...(Array.isArray(p.cards)?p.cards:[]),{id:makeId(),type:'原文摘录',page:String(draft.page),text,thought:'',...(draft.text!==text?{originalSelection:draft.text}:draft.sourceAnchor?{sourceAnchor:draft.sourceAnchor}:{})}];p.updated=Date.now();
  if(!persist()){p.cards=previous;p.updated=updated;status.textContent='摘录未保存，请检查浏览器存储。';return}
  selectionReview.close();showCards();render();setTab('notes');toast('已保存摘录和页码');
 });
@@ -69,6 +69,7 @@ noteDialog.querySelector('.reading-note-save').onclick=()=>{
  const previous=p.cards,updated=p.updated,cards=Array.isArray(p.cards)?p.cards.slice():[],index=cards.findIndex(c=>c.id===draft.id);
  const card={...(index>=0?cards[index]:{}),id:draft.id||makeId(),type:'便签',page:String(draft.page),text:draft.text,thought,anchor:{x:draft.x,y:draft.y}};
  if(typeof draft.originalSelection==='string'&&draft.originalSelection!==draft.text)card.originalSelection=draft.originalSelection;
+ if(draft.sourceAnchor)card.sourceAnchor=draft.sourceAnchor;
  if(index>=0)cards[index]=card;else cards.push(card);p.cards=cards;p.updated=Date.now();
  if(!persist()){p.cards=previous;p.updated=updated;toast('便签未保存，请检查浏览器存储');return}
  closeReadingNote();showCards();render();renderReadingNotePins();toast('便签已保存');
@@ -84,7 +85,7 @@ noteDialog.querySelector('.reading-note-delete').onclick=()=>{
 function renderReadingNotePins(){
  const page=$('#pdfPageCanvas');page?.querySelectorAll('.reading-note-pin').forEach(x=>x.remove());
  const p=getPaper();if(!page||!p||!readingDocument||pdfOwner!==p.id)return;
- (Array.isArray(p.cards)?p.cards:[]).filter(c=>c?.type==='便签'&&Number(c.page)===readingPage&&Number.isFinite(c.anchor?.y)).forEach(card=>{
+ (Array.isArray(p.cards)?p.cards:[]).filter(c=>c?.type==='便签'&&Number(c.page)===readingPage&&Number.isFinite(c.anchor?.y)&&readingFingerprint&&c.sourceAnchor?.pdfSha256===readingFingerprint&&validPdfSourceAnchor(c.sourceAnchor,readingPage,c.text)).forEach(card=>{
   const pin=document.createElement('button');pin.type='button';pin.className='reading-note-pin';pin.textContent='✎';pin.title='查看本页便签';pin.setAttribute('aria-label','查看第 '+readingPage+' 页的便签');pin.style.top=(Math.max(.01,Math.min(.96,card.anchor.y))*100)+'%';
   pin.onclick=()=>showReadingNote({owner:p.id,id:card.id,text:card.text||'',thought:card.thought||'',page:readingPage,x:card.anchor.x,y:card.anchor.y});page.append(pin);
  });
