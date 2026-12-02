@@ -6,7 +6,7 @@
 
 **[打开纸间网页端 →](https://jiaotang666.github.io/paper-reading-room/)**
 
-项目同时提供网页端和 Windows 桌面端。[查看完整源码仓库](https://github.com/JiaoTang666/paper-reading-room-source)。网页端打开即用；桌面端将论文和笔记保存在电脑的本地资料库中。
+项目包含两个版本：**网页端**打开即用，**Windows 桌面端**将论文和笔记保存在电脑的本地资料库中。两个版本的源码都在本仓库。
 
 ## 功能介绍
 
@@ -49,11 +49,11 @@
 
 ### 方式二：Windows 桌面端
 
-桌面端的源码和构建脚本已包含在源码仓库中，目前是预览版，安装包尚未在 GitHub 发布。你可以按照 [桌面版开发与构建](https://github.com/JiaoTang666/paper-reading-room-source/blob/main/desktop/开发与构建.md) 从源码运行或构建。
+桌面端的源码和构建脚本在本仓库的 `desktop/` 目录中，目前是预览版，安装包尚未在 GitHub 发布。你可以按照 [桌面版开发与构建](desktop/开发与构建.md) 从源码运行或构建。
 
 启动后，同样通过 **「从 PDF 添加」** 导入论文。桌面版会将 PDF 复制到本地资料库，笔记也保存在电脑上；在侧边栏点击 **「打开资料库文件夹」** 可查看保存位置。
 
-更多操作见 [桌面版使用说明](https://github.com/JiaoTang666/paper-reading-room-source/blob/main/desktop/使用说明.md)。
+更多操作见 [桌面版使用说明](desktop/使用说明.md)。
 
 ## 配置翻译与 AI
 
@@ -72,7 +72,7 @@
 2. 在阅读界面展开 **「本地小模型」**，选择模型并点击 **「下载所选模型」**；也可以先在终端使用 `ollama pull` 下载。
 3. 下载完成后点击 **「检查本机模型」**，然后使用 **「本地翻译」** 或 **「本地解释」**。
 
-网页端使用本地模型时，需要先启动并连接纸间本机助手。更多说明见 [本机版使用说明](https://github.com/JiaoTang666/paper-reading-room-source/blob/main/web/本机版使用说明.md)。
+网页端使用本地模型时，需要先启动并连接纸间本机助手。更多说明见 [本机版使用说明](web/本机版使用说明.md)。
 
 ## 备份与迁移
 
@@ -82,13 +82,14 @@
 
 网页端与桌面端各自保存数据，通过备份迁移。建议定期将完整备份保存到其他磁盘。
 
-## 完整源码仓库的项目结构
+## 项目结构
 
 ```text
-web/       网页端和本机助手
+根目录      网页端，直接用于发布 GitHub Pages
+web/       网页端本机助手与使用说明
 desktop/   Windows 桌面端、构建脚本和测试
 ```
 
 ## 开源许可
 
-项目自身代码使用 [MIT License](https://github.com/JiaoTang666/paper-reading-room-source/blob/main/LICENSE)。第三方组件的许可见 [第三方组件说明](https://github.com/JiaoTang666/paper-reading-room-source/blob/main/desktop/第三方组件说明.md)。
+项目自身代码使用 [MIT License](LICENSE)。第三方组件的许可见 [第三方组件说明](desktop/第三方组件说明.md)。
