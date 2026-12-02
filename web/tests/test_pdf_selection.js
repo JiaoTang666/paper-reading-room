@@ -1,0 +1,12 @@
+'use strict';
+const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
+const ctx={};vm.createContext(ctx);vm.runInContext(fs.readFileSync(path.join(__dirname,'../../pdf-selection.js'),'utf8'),ctx);
+const oneColumn=[{left:10,top:10,width:100,height:12,right:110},{left:10,top:25,width:100,height:12,right:110}];
+const twoColumns=[{left:10,top:10,width:90,height:12,right:100},{left:240,top:10,width:90,height:12,right:330}];
+assert.equal(ctx.selectionMayCrossColumns(oneColumn,400),false);
+assert.equal(ctx.selectionMayCrossColumns(twoColumns,400),true);
+assert.equal(ctx.samePdfSelectionText('hello\nworld','hello world'),true);
+const draft={text:'hello world',sourceAnchor:{quote:'hello world',page:1}};
+assert.equal(ctx.anchorForReviewedSelection(draft,'changed'),null);
+assert.equal(ctx.anchorForReviewedSelection(draft,'hello world').quote,'hello world');
+console.log('Selection review and column detection tests passed.');

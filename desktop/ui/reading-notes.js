@@ -2,7 +2,7 @@
 // Annotations stay in the existing paper record and are included in its backups.
 const selectionTools=document.createElement('div');
 selectionTools.className='selection-tools';selectionTools.hidden=true;
-selectionTools.innerHTML='<button type="button" data-selection-action="note">✎ 添加便签</button><button type="button" data-selection-action="translate">翻译选中内容</button><button type="button" data-selection-action="review">校对选区</button><span class="selection-warning" hidden>可能跨栏，请先校对</span>';
+selectionTools.innerHTML='<button type="button" data-selection-action="translate">翻译</button><button type="button" data-selection-action="excerpt">摘录</button><button type="button" data-selection-action="note">便签</button><button type="button" data-selection-action="review">校对</button><span class="selection-warning" hidden>可能跨栏，请先校对</span>';
 document.body.append(selectionTools);
 const noteDialog=document.createElement('dialog');noteDialog.className='reading-note-dialog';
 noteDialog.innerHTML='<form method="dialog"><div class="reading-note-head"><strong>阅读便签</strong><button type="button" class="reading-note-close" aria-label="关闭">×</button></div><p class="reading-note-page"></p><blockquote class="reading-note-quote"></blockquote><label>我的备注<textarea class="reading-note-input" maxlength="6000" placeholder="写下你的理解、疑问或灵感…"></textarea></label><div class="reading-note-actions"><button type="button" class="reading-note-delete">删除</button><span></span><button type="button" class="reading-note-cancel">取消</button><button type="button" class="reading-note-save">保存便签</button></div></form>';
@@ -16,10 +16,10 @@ function captureReadingSelection(){
  const selection=getPdfSelection();if(!readingDocument||!selection||selection.text.length>8000){hideSelectionTools();return}
  const {rect,pageRect}=selection;if(!rect.width||!rect.height||!pageRect.width||!pageRect.height)return;
  selectedReadingText=readingSelectionFromPdfSelection(selection);
- selectionTools.querySelector('.selection-warning').hidden=!selection.mayCrossColumns;
- selectionTools.hidden=false;const width=selectionTools.offsetWidth;selectionTools.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left))+'px';selectionTools.style.top=Math.max(8,rect.top-selectionTools.offsetHeight-6)+'px';
+ const warning=selectionTools.querySelector('.selection-warning');warning.hidden=!(selection.mayCrossColumns||selection.needsReview);warning.textContent=selection.mayCrossColumns?'可能跨栏，请先校对':'文字可能有误，请先校对';
+ selectionTools.hidden=false;const width=selectionTools.offsetWidth,height=selectionTools.offsetHeight,above=rect.top-height-8;selectionTools.style.left=Math.max(8,Math.min(window.innerWidth-width-8,rect.left+(rect.width-width)/2))+'px';selectionTools.style.top=(above>=8?above:Math.min(window.innerHeight-height-8,rect.bottom+8))+'px';
 }
-function readingSelectionFromPdfSelection(selection){const {rect,pageRect}=selection;return {text:selection.text,page:readingPage,owner:selected,doc:readingDocument,mayCrossColumns:selection.mayCrossColumns,sourceAnchor:selection.sourceAnchor||null,x:Math.max(0,Math.min(1,(rect.right-pageRect.left)/pageRect.width)),y:Math.max(0,Math.min(1,(rect.top-pageRect.top)/pageRect.height))}}
+function readingSelectionFromPdfSelection(selection){const {rect,pageRect}=selection;return {text:selection.text,page:readingPage,owner:selected,doc:readingDocument,mayCrossColumns:selection.mayCrossColumns,needsReview:selection.needsReview,sourceAnchor:selection.sourceAnchor||null,x:Math.max(0,Math.min(1,(rect.right-pageRect.left)/pageRect.width)),y:Math.max(0,Math.min(1,(rect.top-pageRect.top)/pageRect.height))}}
 $('#pdfFrame').addEventListener('mouseup',()=>setTimeout(captureReadingSelection,0));
 $('#pdfFrame').addEventListener('keyup',e=>{if(e.shiftKey||e.key==='Shift')captureReadingSelection()});
 $('#pdfFrame').addEventListener('scroll',hideSelectionTools);
@@ -28,14 +28,15 @@ selectionTools.addEventListener('mousedown',e=>e.preventDefault());
 selectionTools.addEventListener('click',e=>{
  const action=e.target.closest('[data-selection-action]')?.dataset.selectionAction,selection=selectedReadingText;
  if(!action||!selection||selection.owner!==selected)return;
- if(action==='review'||selection.mayCrossColumns){showSelectionReview(selection);hideSelectionTools();return}
+ if(action==='review'||selection.mayCrossColumns||selection.needsReview){showSelectionReview(selection);hideSelectionTools();return}
  if(action==='translate'){setAiSource(selection.text,selection.page,selection.sourceAnchor);$('#aiDialog').scrollTo({top:0,behavior:'smooth'});toast('已送入翻译区')}
+ else if(action==='excerpt'){const p=getPaper();if(!p)return;const previous=p.cards,updated=p.updated;p.cards=[...(Array.isArray(p.cards)?p.cards:[]),{id:makeId(),type:'原文摘录',page:String(selection.page),text:selection.text,thought:'',...(selection.sourceAnchor?{sourceAnchor:selection.sourceAnchor}:{})}];p.updated=Date.now();if(!persist()){p.cards=previous;p.updated=updated;toast('摘录未保存，请检查浏览器存储');return}showCards();render();setTab('notes');toast('摘录已保存')}
  else showReadingNote({...selection,id:null,thought:''});
  hideSelectionTools();
 });
 function showSelectionReview(selection){
  if(!selection||!selection.text||selection.text.length>8000){toast('选区为空或超过 8000 字，请缩小选区');return}
- reviewedSelection={...selection};selectionReview.querySelector('.selection-review-text').value=selection.text;selectionReview.querySelector('.selection-review-warning').hidden=!selection.mayCrossColumns;showSelectionReviewStatus();selectionReview.showModal();selectionReview.querySelector('.selection-review-text').focus();
+ reviewedSelection={...selection};selectionReview.querySelector('.selection-review-text').value=selection.text;const warning=selectionReview.querySelector('.selection-review-warning');warning.hidden=!(selection.mayCrossColumns||selection.needsReview);warning.textContent=selection.mayCrossColumns?'选区可能跨越两栏，请对照原文检查并删除无关内容。':'选区可能包含无法识别的字符，请对照原文检查。';showSelectionReviewStatus();selectionReview.showModal();selectionReview.querySelector('.selection-review-text').focus();
 }
 selectionReview.querySelector('[data-review-close]').onclick=()=>selectionReview.close();
 selectionReview.addEventListener('close',()=>{reviewedSelection=null});

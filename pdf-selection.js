@@ -51,5 +51,5 @@ function getPdfSelection(){
  if(!selection||selection.isCollapsed||!selection.rangeCount||!layer||!page||!layer.contains(selection.anchorNode)||!layer.contains(selection.focusNode))return null;
  const text=selection.toString().trim();if(!text)return null;
  const range=selection.getRangeAt(0),rect=range.getBoundingClientRect(),pageRect=page.getBoundingClientRect();
- return {text,rect,pageRect,mayCrossColumns:selectionMayCrossColumns(range.getClientRects(),pageRect.width),sourceAnchor:pdfSelectionAnchor(range,layer,pageRect,text)};
+ return {text,rect,pageRect,mayCrossColumns:selectionMayCrossColumns(range.getClientRects(),pageRect.width),needsReview:/[\uFFFD\u0000-\u0008]/u.test(text),sourceAnchor:pdfSelectionAnchor(range,layer,pageRect,text)};
 }

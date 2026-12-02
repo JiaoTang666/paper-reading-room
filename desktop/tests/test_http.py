@@ -54,6 +54,10 @@ class HttpTests(unittest.TestCase):
         with self.request('/api/library/attach', data=json.dumps(commit).encode(), headers={**headers, 'Origin': self.origin, 'Content-Type': 'application/json'}): pass
         with self.request('/api/library/pdf/http-test', headers=headers) as r:
             self.assertEqual(r.read(), pdf)
+        with self.request('/api/library/pdf/http-test?delete=1&ifMissing=1', data=b'', headers={**headers, 'Origin': self.origin}) as r:
+            self.assertFalse(json.load(r)['removed'])
+        with self.request('/api/library/pdf/http-test', headers=headers) as r:
+            self.assertEqual(r.read(), pdf)
         self.assertEqual(before, '[]')
 
     def test_native_backup_dialog_flow_with_isolated_files(self):

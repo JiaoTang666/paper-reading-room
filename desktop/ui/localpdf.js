@@ -3,7 +3,7 @@
 const desktopPdfUrl=id=>'/api/library/pdf/'+encodeURIComponent(id);
 async function desktopPdfRequest(id,options={}){const r=await fetch(desktopPdfUrl(id)+(options.query||''),{method:options.method||'GET',headers:{'X-Paper-Token':desktopToken,...(options.headers||{})},body:options.body});if(r.status===404)return null;if(!r.ok){const data=await r.json().catch(()=>({}));throw Error(data.error||'无法访问 PDF 副本')}return r}
 const pdfGet=async id=>{const r=await desktopPdfRequest(id);if(!r)return null;const p=papers.find(x=>x.id===id);return new File([await r.blob()],p?.pdfName||'论文.pdf',{type:'application/pdf'})};
-const pdfDelete=async id=>desktopPdfRequest(id,{method:'POST',query:'?delete=1'});
+const pdfDelete=async id=>desktopPdfRequest(id,{method:'POST',query:'?delete=1&ifMissing=1'});
 function displayPdf(file,id,stored){if(pdfUrl)URL.revokeObjectURL(pdfUrl);pdfUrl=URL.createObjectURL(file);pdfOwner=id;$('#pdfEmpty').classList.add('hidden');$('#pdfFrame').classList.remove('hidden');$('#pdfFrame').src=pdfUrl;$('#pdfStatus').textContent=stored?'PDF 已保存在本机资料库':'PDF 仅本次可用'}
 async function validPdf(file){if(!file)return false;const data=new Uint8Array(await file.slice(0,1024).arrayBuffer());return new TextDecoder().decode(data).includes('%PDF-')}
 async function attach(file,id){

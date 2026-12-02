@@ -88,7 +88,8 @@ class DesktopHandler(assistant.Handler):
             try:
                 query = urllib.parse.parse_qs(parsed.query)
                 if query.get('delete') == ['1']:
-                    library.remove_pdf_mapping(paper_id)
+                    removed = library.remove_pdf_mapping(paper_id, only_if_missing=query.get('ifMissing') == ['1'])
+                    return self.json_response(200, {'ok': True, 'removed': removed})
                 else:
                     name = query.get('name', ['论文.pdf'])[0]
                     digest = library.store_stream(paper_id, name, self.rfile, int(self.headers.get('Content-Length', '0')), attach=False)

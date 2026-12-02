@@ -175,17 +175,22 @@ class Library:
         path = self.files / (row[0] + '.pdf')
         return (path, row[1]) if path.is_file() else None
 
-    def remove_pdf_mapping(self, paper_id):
+    def remove_pdf_mapping(self, paper_id, *, only_if_missing=False):
         if not ID_PATTERN.fullmatch(str(paper_id)):
             raise LibraryError('论文 ID 无效。')
         with self.lock:
             with self.connect() as db:
+                if only_if_missing:
+                    papers = json.loads(db.execute("SELECT value FROM state WHERE key='papers'").fetchone()[0])
+                    if any(p.get('id') == paper_id for p in papers):
+                        return False
                 row = db.execute('SELECT sha256 FROM pdf_files WHERE paper_id=?', (paper_id,)).fetchone()
                 db.execute('DELETE FROM pdf_files WHERE paper_id=?', (paper_id,))
                 remaining = db.execute('SELECT COUNT(*) FROM pdf_files WHERE sha256=?', (row[0],)).fetchone()[0] if row else 0
             if row and not remaining and re.fullmatch(r'[0-9a-f]{64}', row[0]):
                 path = self.files / (row[0] + '.pdf')
                 if path.resolve().parent == self.files.resolve(): path.unlink(missing_ok=True)
+            return True
 
     def export_zip(self, destination):
         destination = Path(destination)
