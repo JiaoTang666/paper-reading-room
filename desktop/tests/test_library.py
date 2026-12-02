@@ -18,7 +18,9 @@ class LibraryTests(unittest.TestCase):
         self.library = Library(self.root / 'library')
         self.pdf = b'%PDF-1.7\nfixture bytes\n%%EOF\n'
         self.anchor = {'version': 1, 'pdfSha256': 'a' * 64, 'page': 1, 'quote': 'text', 'rects': [[.1, .2, .3, .04]]}
-        self.paper = {'id': 'paper-1', 'title': '本地论文', 'cards': [{'id': 'card-1', 'page': '1', 'text': 'text', 'sourceAnchor': self.anchor}]}
+        self.paper = {'id': 'paper-1', 'title': '本地论文', 'problem': '重点内容',
+                      'noteColors': {'problem': {'text': '重点内容', 'ranges': [{'start': 0, 'end': 2, 'color': 'red'}]}},
+                      'cards': [{'id': 'card-1', 'page': '1', 'text': 'text', 'sourceAnchor': self.anchor}]}
         self.library.write_raw(json.dumps([self.paper], ensure_ascii=False, separators=(',', ':')))
 
     def test_pdf_staging_and_atomic_attachment(self):
@@ -43,6 +45,7 @@ class LibraryTests(unittest.TestCase):
         restored = json.loads(other.read_raw())[0]
         self.assertNotEqual(restored['id'], 'paper-1')
         self.assertEqual(restored['cards'][0]['sourceAnchor'], self.anchor)
+        self.assertEqual(restored['noteColors'], self.paper['noteColors'])
         self.assertEqual(other.pdf_info(restored['id'])[0].read_bytes(), self.pdf)
 
     def test_web_reader_accepts_small_desktop_archive(self):
