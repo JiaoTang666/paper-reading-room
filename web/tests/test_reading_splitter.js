@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {adjust,valid}=require('../../reading-splitter.js');
+assert.deepEqual(adjust([600,400,350],0,100,[360,260,300]),[700,300,350]);
+assert.deepEqual(adjust([600,400,350],0,500,[360,260,300]),[740,260,350]);
+assert.deepEqual(adjust([600,400,350],1,-500,[360,260,300]),[600,260,490]);
+assert.deepEqual(adjust([700,400],0,-1000,[360,300]),[360,740]);
+assert.equal(valid([1,2,3],3),true);
+assert.equal(valid([1,NaN],2),false);
+assert.equal(valid([1,-1],2),false);
+console.log('Reading splitter width and limits tests passed.');
