@@ -18,8 +18,9 @@ class LibraryTests(unittest.TestCase):
         self.library = Library(self.root / 'library')
         self.pdf = b'%PDF-1.7\nfixture bytes\n%%EOF\n'
         self.anchor = {'version': 1, 'pdfSha256': 'a' * 64, 'page': 1, 'quote': 'text', 'rects': [[.1, .2, .3, .04]]}
-        self.paper = {'id': 'paper-1', 'title': '本地论文', 'problem': '重点内容',
-                      'noteColors': {'problem': {'text': '重点内容', 'ranges': [{'start': 0, 'end': 2, 'color': 'red'}]}},
+        self.paper = {'id': 'paper-1', 'title': '本地论文', 'problem': '重点内容', 'freeNote': '自由记录内容',
+                      'noteColors': {'problem': {'text': '重点内容', 'ranges': [{'start': 0, 'end': 2, 'color': 'red'}]},
+                                     'freeNote': {'text': '自由记录内容', 'ranges': [{'start': 0, 'end': 2, 'color': 'blue'}]}},
                       'readingState': {'version': 1, 'pdfSha256': 'a' * 64, 'page': 1, 'scrollRatio': .5, 'zoom': 1.2, 'layout': 'notes'},
                       'cards': [{'id': 'card-1', 'page': '1', 'text': 'text', 'sourceAnchor': self.anchor}]}
         self.library.write_raw(json.dumps([self.paper], ensure_ascii=False, separators=(',', ':')))
@@ -46,6 +47,8 @@ class LibraryTests(unittest.TestCase):
         restored = json.loads(other.read_raw())[0]
         self.assertNotEqual(restored['id'], 'paper-1')
         self.assertEqual(restored['cards'][0]['sourceAnchor'], self.anchor)
+        self.assertEqual(restored['freeNote'], self.paper['freeNote'])
+        self.assertEqual(restored['problem'], self.paper['problem'])
         self.assertEqual(restored['noteColors'], self.paper['noteColors'])
         self.assertEqual(restored['readingState'], self.paper['readingState'])
         self.assertEqual(other.pdf_info(restored['id'])[0].read_bytes(), self.pdf)
@@ -55,6 +58,21 @@ class LibraryTests(unittest.TestCase):
         archive = self.root / 'desktop.zip'; self.library.export_zip(archive)
         result = subprocess.run(['node', str(Path(__file__).with_name('check_web_archive.js')), str(archive)], capture_output=True, text=True)
         self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_legacy_json_and_zip_keep_existing_notes(self):
+        legacy = {'id': 'old-paper', 'title': '旧记录', 'problem': '旧的研究问题',
+                  'noteColors': {'problem': {'text': '旧的研究问题', 'ranges': [{'start': 0, 'end': 1, 'color': 'red'}]}}}
+        self.library.write_raw(json.dumps([legacy], ensure_ascii=False))
+        json_path, zip_path = self.root / 'legacy.json', self.root / 'legacy.zip'
+        json_path.write_text(json.dumps({'version': 1, 'papers': [legacy]}, ensure_ascii=False), encoding='utf-8')
+        self.library.export_zip(zip_path)
+        for i, path in enumerate((json_path, zip_path)):
+            restored_library = Library(self.root / ('legacy-' + str(i)))
+            restored_library.import_backup(path)
+            restored = json.loads(restored_library.read_raw())[0]
+            self.assertEqual(restored['problem'], legacy['problem'])
+            self.assertEqual(restored['noteColors'], legacy['noteColors'])
+            self.assertNotIn('freeNote', restored)
 
     def test_large_desktop_archive_reports_compatibility_and_restores(self):
         self.library.store_stream('paper-1', 'paper.pdf', io.BytesIO(self.pdf), len(self.pdf))
@@ -101,6 +119,8 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(len(papers), 2)
         self.assertNotEqual(papers[0]['id'], papers[1]['id'])
         self.assertFalse(papers[0]['pdfStored'])
+        self.assertEqual(papers[1]['freeNote'], self.paper['freeNote'])
+        self.assertEqual(papers[1]['noteColors'], self.paper['noteColors'])
 
     def test_invalid_archive_leaves_existing_library_unchanged(self):
         path = self.root / 'unsafe.zip'

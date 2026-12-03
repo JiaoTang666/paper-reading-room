@@ -29,6 +29,7 @@ class StaticServerTests(unittest.TestCase):
     def test_only_web_assets_are_served(self):
         base = f'http://127.0.0.1:{app.PORT}'
         for path, expected in [('/', 200), ('/app.js', 200),
+                               ('/streamline.js', 200), ('/streamline.css', 200),
                                ('/vendor/build/pdf.min.js', 200),
                                ('/.git/config', 404),
                                ('/desktop/desktop_app.py', 404),

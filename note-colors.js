@@ -11,7 +11,7 @@ if(typeof module!=='undefined'&&module.exports)module.exports=NoteColors;
 if(typeof document!=='undefined'){
 (()=>{
  const labels={red:'红色',orange:'橙色',green:'绿色',blue:'蓝色',purple:'紫色'};
- const names=['summary','problem','method','highlight','results','limits','ideas','next'];
+ const names=['summary','problem','method','highlight','freeNote','results','limits','ideas','next'];
  const tracked=new WeakSet();
  function ownerFor(el){const p=papers.find(x=>x.id===selected);if(!p)return null;const box=el.closest('.note-card[data-index]');return box?p.cards?.[Number(box.dataset.index)]:p}
  function keyFor(el){return el.name||el.dataset.key}

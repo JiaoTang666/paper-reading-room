@@ -10,4 +10,7 @@ const result=context.readFullArchive(new Uint8Array(fs.readFileSync(process.argv
 assert.strictEqual(result.manifest.papers.length,1);
 assert.strictEqual(result.manifest.files.length,1);
 assert.strictEqual(result.manifest.papers[0].cards[0].sourceAnchor.quote,'text');
+assert.strictEqual(result.manifest.papers[0].freeNote,'自由记录内容');
+assert.strictEqual(result.manifest.papers[0].noteColors.freeNote.ranges[0].color,'blue');
+assert.strictEqual(result.manifest.papers[0].problem,'重点内容');
 console.log('Web backup reader accepted the desktop archive');

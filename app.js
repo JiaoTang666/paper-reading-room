@@ -1,15 +1,15 @@
 'use strict';
 const KEY='paper-reading-room-v1';
-const fields=['title','authors','venue','status','tags','url','code','summary','problem','method','highlight','results','limits','ideas','readDate','rating','next'];
+const fields=['title','authors','venue','status','tags','url','code','summary','problem','method','highlight','freeNote','results','limits','ideas','readDate','rating','next'];
 const $=s=>document.querySelector(s),form=$('#editor');
 let papers=[],selected=null,filter='全部',view='library',timer=null,saveError=false;
 try{const raw=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(raw))papers=raw.filter(x=>x&&typeof x==='object'&&typeof x.id==='string');else throw Error('Invalid data')}catch(e){saveError=true;alert('无法读取已有笔记，请检查浏览器存储。为了保护数据，本次不会自动覆盖原数据。')}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const searchFieldLabels={title:'标题',authors:'作者',venue:'会议 / 期刊',status:'状态',tags:'标签',url:'论文链接',code:'代码链接',summary:'一句话总结',problem:'研究问题',method:'方法',highlight:'论文亮点',results:'实验结果',limits:'局限与疑问',ideas:'我的想法',next:'下一步行动',readDate:'阅读日期',rating:'评分',topics:'研究专题',identifier:'论文标识'};
-const noteFields=new Set(['summary','problem','method','highlight','results']),ideaFields=new Set(['limits','ideas','next']);
+const searchFieldLabels={title:'标题',authors:'作者',venue:'会议 / 期刊',status:'状态',tags:'标签',url:'论文链接',code:'代码链接',summary:'一句话总结',problem:'研究问题',method:'方法',highlight:'论文亮点',freeNote:'自由记录',results:'实验结果',limits:'局限与疑问',ideas:'我的想法',next:'下一步行动',readDate:'阅读日期',rating:'评分',topics:'研究专题',identifier:'论文标识'};
+const noteFields=new Set(['summary','problem','method','highlight','freeNote','results']),ideaFields=new Set(['limits','ideas','next']);
 function paperSearchEntries(p){
  const entries=[],add=(value,label,extra={})=>{if(value!==undefined&&value!==null&&String(value).trim())entries.push({text:String(value),label,...extra})};
- for(const k of fields)add(p[k],searchFieldLabels[k]||k,{tab:noteFields.has(k)?'notes':ideaFields.has(k)?'ideas':'info'});
+ for(const k of fields)add(p[k],searchFieldLabels[k]||k,{field:k,tab:noteFields.has(k)?'notes':ideaFields.has(k)?'ideas':'info'});
  add(p.pdfName,'PDF 文件名',{tab:'info'});
  (Array.isArray(p.cards)?p.cards:[]).forEach((c,index)=>{if(!c||typeof c!=='object')return;const page=c.page?' · 第 '+String(c.page)+' 页':'';add(c.text,'亮点卡原文'+page,{tab:'notes',kind:'card',index});add(c.thought,'亮点卡理解'+page,{tab:'notes',kind:'card',index});add(c.type,'亮点卡类型'+page,{tab:'notes',kind:'card',index})});
  (Array.isArray(p.bookmarks)?p.bookmarks:[]).forEach(b=>{if(!b||typeof b!=='object')return;add(b.label,'页面书签'+(b.page?' · 第 '+String(b.page)+' 页':''),{kind:'bookmark',page:b.page})});
@@ -24,7 +24,7 @@ function paperSearchSnippet(p,q){
 }
 async function openSearchMatch(id){
  const p=papers.find(item=>item.id===id),q=$('#search').value.trim().toLowerCase(),hit=p&&paperSearchMatch(p,q);open(id);if(!hit)return;
- if(hit.tab)setTab(hit.tab);if(hit.tab==='notes'&&hit.kind!=='card'){const notes=document.querySelector('.structured-notes');if(notes)notes.open=true}
+ if(hit.tab)setTab(hit.tab);if(hit.field){let section=form.elements[hit.field]?.closest('details');while(section){section.open=true;section=section.parentElement?.closest('details')}}
  if(hit.kind==='card'){const card=document.querySelector('#cardList [data-index="'+hit.index+'"]');card?.scrollIntoView({block:'nearest',behavior:'smooth'})}
  if(hit.kind==='bookmark'){
   await $('#openReader').onclick();if(selected!==id)return;$('#pdfBookmarks').open=true;
@@ -49,5 +49,5 @@ function openUrl(key){const u=form.elements[key].value;try{const x=new URL(u);if
 function download(name,body,type){const u=URL.createObjectURL(new Blob([body],{type})),a=document.createElement('a');a.href=u;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(u),1000)}
 $('#exportBtn').onclick=$('#mobileExport').onclick=()=>{if(timer)save();download('纸间-论文备份.json',JSON.stringify({version:1,papers},null,2),'application/json');toast('备份已导出')};$('#importBtn').onclick=$('#mobileImport').onclick=()=>$('#importFile').click();
 $('#importFile').onchange=async e=>{try{if(timer)save();const file=e.target.files[0];if(!file)return;const data=JSON.parse(await file.text());if(!data||!Array.isArray(data.papers)||data.papers.some(p=>!p||typeof p!=='object'||typeof p.id!=='string'))throw Error('invalid');if(!confirm(`将导入 ${data.papers.length} 条论文。相同 ID 的记录会被备份中的版本替换；建议先导出当前备份。继续吗？`))return;const map=new Map(papers.map(p=>[p.id,p]));data.papers.forEach(p=>map.set(p.id,p));papers=[...map.values()];selected=null;persist();setView('library');toast('导入完成')}catch(e){alert('无法读取备份，请选择本工具导出的 JSON 文件。')}finally{e.target.value=''}};
-$('#exportNote').onclick=()=>{save();const p=papers.find(x=>x.id===selected);if(!p)return;const labels={summary:'一句话总结',problem:'研究问题与动机',method:'方法与关键思路',highlight:'论文亮点',results:'实验与主要结果',limits:'局限与疑问',ideas:'我的想法与可借鉴之处',next:'下一步行动'};let out=`# ${p.title||'未命名论文'}\n\n作者：${p.authors||''}\n\n出处：${p.venue||''}\n\n状态：${p.status||''}\n\n标签：${p.tags||''}\n\n论文：${p.url||''}\n\n代码：${p.code||''}\n`;for(const [k,v] of Object.entries(labels))out+=`\n## ${v}\n\n${p[k]||''}\n`;download((p.title||'论文笔记').replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'.md',out,'text/markdown;charset=utf-8');toast('笔记已导出')};
+$('#exportNote').onclick=()=>{save();const p=papers.find(x=>x.id===selected);if(!p)return;const labels={freeNote:'自由记录',summary:'一句话总结',problem:'研究问题与动机',method:'方法与关键思路',highlight:'论文亮点',results:'实验与主要结果',limits:'局限与疑问',ideas:'我的想法与可借鉴之处',next:'下一步行动'};let out=`# ${p.title||'未命名论文'}\n\n作者：${p.authors||''}\n\n出处：${p.venue||''}\n\n状态：${p.status||''}\n\n标签：${p.tags||''}\n\n论文：${p.url||''}\n\n代码：${p.code||''}\n`;for(const [k,v] of Object.entries(labels))out+=`\n## ${v}\n\n${p[k]||''}\n`;download((p.title||'论文笔记').replace(/[\\/:*?"<>|]/g,'_').slice(0,80)+'.md',out,'text/markdown;charset=utf-8');toast('笔记已导出')};
 setTab('info');setView('library');
