@@ -21,7 +21,7 @@
   const changed=state&&typeof fingerprint==='string'&&typeof state.pdfSha256==='string'&&state.pdfSha256!==fingerprint;
   readingZoom=valid&&Number.isFinite(state.zoom)?Math.max(.6,Math.min(2.4,state.zoom)):1;
   $('#zoomLevel').textContent=Math.round(readingZoom*100)+'%';
-  if(valid&&allowedLayouts.includes(state.layout))applyReadingLayout(state.layout,false);
+  if(valid&&allowedLayouts.includes(state.layout)&&(!window.paperAppearance||!window.paperAppearance.hasLayout()))applyReadingLayout(state.layout,false);
   const page=valid?Number(state.page):(changed?1:Number(p?.pdfPage)||1);
   return {revision,page:Math.max(1,Math.min(numPages,Number.isFinite(page)?Math.floor(page):1)),scrollRatio:valid&&Number.isFinite(state.scrollRatio)?Math.max(0,Math.min(1,state.scrollRatio)):0};
  };

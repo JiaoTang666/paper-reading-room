@@ -1,8 +1,7 @@
 'use strict';
 // Layout is a browser preference; paper records and PDFs are unchanged.
 const readingLayoutKey='paper-reading-layout-v1';
-let readingLayout='all',layoutRevision=0;
-try{const saved=localStorage.getItem(readingLayoutKey);if(['all','notes','paper'].includes(saved))readingLayout=saved}catch{}
+let readingLayout=window.paperAppearance?.getLayout()||'all',layoutRevision=0;
 // Keep quick captures near the top while allowing longer structured notes to expand on demand.
 const notesPane=document.querySelector('[data-pane="notes"]'),cardsHeading=notesPane?.querySelector('.cards-head');
 let structuredNotes=null;
@@ -20,7 +19,7 @@ function applyReadingLayout(layout,savePreference=true){
  const workspace=$('#workspace'),frame=$('#pdfFrame'),oldHeight=Math.max(1,frame.scrollHeight-frame.clientHeight),position=frame.scrollTop/oldHeight;
  readingLayout=layout;workspace.dataset.readingLayout=layout;
  document.querySelectorAll('button[data-reading-layout]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.readingLayout===layout)));
- if(savePreference)try{localStorage.setItem(readingLayoutKey,layout)}catch{}
+ if(savePreference)window.paperAppearance?.saveLayout(layout);
  const revision=++layoutRevision,doc=readingDocument,page=readingPage;
  if(doc&&workspace.classList.contains('reading-mode'))requestAnimationFrame(async()=>{
   if(revision!==layoutRevision||doc!==readingDocument)return;
@@ -29,6 +28,7 @@ function applyReadingLayout(layout,savePreference=true){
  });
 }
 document.querySelectorAll('button[data-reading-layout]').forEach(button=>button.addEventListener('click',()=>applyReadingLayout(button.dataset.readingLayout)));
+window.addEventListener('paper-appearance-change',()=>applyReadingLayout(window.paperAppearance.getLayout(),false));
 const setAiSourceBeforeReadingLayout=setAiSource;
 setAiSource=function(text,page,anchor=null){if(text&&readingLayout!=='all')applyReadingLayout('all');return setAiSourceBeforeReadingLayout(text,page,anchor)};
 applyReadingLayout(readingLayout,false);
