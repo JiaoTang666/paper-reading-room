@@ -13,7 +13,7 @@ window.addEventListener('pywebviewready',desktopInfo);
 desktopStatus.querySelector('.desktop-folder').onclick=async()=>{try{await desktopApi().open_library_folder()}catch(error){alert(error.message)}};
 async function desktopExport(zip){
  try{flushDesktopNotes();const api=desktopApi(),result=zip?await api.export_zip():await api.export_json();if(result.cancelled)return;if(result.error)throw Error(result.error);
-  libraryStorage.setItem('paper-reading-room-last-export',new Date().toISOString());$('#backupStatus').textContent='已导出备份 · '+new Date().toLocaleString('zh-CN');
+  if(zip)window.recordCompleteBackup?.(result.missing?.length,false);
   if(zip&&(result.missing?.length||!result.webCompatible)){let message='已导出 '+result.papers+' 篇笔记和 '+result.pdfs+' 个 PDF。';if(result.missing?.length)message+='\n\n有 '+result.missing.length+' 篇论文的 PDF 副本缺失，需重新关联原文件。';if(!result.webCompatible)message+='\n\n此备份超出网页版恢复限制，请使用桌面版恢复。';alert(message)}else toast(zip?'完整资料库已导出':'笔记 JSON 已导出（不含 PDF）');
  }catch(error){alert(error.message||'导出未完成。')}
 }

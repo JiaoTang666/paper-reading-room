@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict');
+const {describe}=require('../../backup-reminder.js');
+const now=Date.UTC(2026,11,3);
+assert.match(describe(null,now,0),/添加论文/);
+assert.match(describe(null,now,2),/尚未记录/);
+assert.match(describe({at:now-86400000,missing:false,initiated:true},now,1),/上次发起完整备份/);
+assert.match(describe({at:now-15*86400000,missing:false,initiated:false},now,1),/建议再次备份/);
+assert.match(describe({at:now-86400000,missing:true},now,1),/PDF 缺失/);
+assert.match(describe({at:now+86400000},now,1),/尚未记录/);
+console.log('Backup reminder status tests passed.');

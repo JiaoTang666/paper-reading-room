@@ -96,7 +96,7 @@ async function exportCompleteBackup(){
   if(timer)save();const snapshot=JSON.parse(JSON.stringify(papers));const data=await buildFullBackup(snapshot);
   if(data.missing.length&&!confirm('有 '+data.missing.length+' 篇论文的 PDF 副本未找到：\n'+data.missing.slice(0,5).join('、')+(data.missing.length>5?' 等':'')+'\n\n这些论文的笔记仍会备份，PDF 需要之后重新关联。继续导出吗？'))return;
   fullBackupProgress('正在生成完整备份 ZIP…');await new Promise(resolve=>setTimeout(resolve,0));const zipped=fflate.zipSync(data.archive,{level:0});
-  const url=URL.createObjectURL(new Blob([zipped],{type:'application/zip'})),link=document.createElement('a');link.href=url;link.download='纸间-完整备份.zip';link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);
+  const url=URL.createObjectURL(new Blob([zipped],{type:'application/zip'})),link=document.createElement('a');link.href=url;link.download='纸间-完整备份.zip';link.click();window.recordCompleteBackup?.(data.missing.length,true);setTimeout(()=>URL.revokeObjectURL(url),60000);
   toast('已发起导出：'+snapshot.length+' 篇笔记，'+data.files.length+' 个 PDF');
  }catch(e){alert('完整备份未完成：'+(e.message||'请检查浏览器存储。'))}finally{setFullBackupBusy(false)}
 }
