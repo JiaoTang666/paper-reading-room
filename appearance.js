@@ -45,4 +45,21 @@ if(typeof document!=='undefined'){
  if(footer){storageFold=document.createElement('details');storageFold.className='storage-disclosure';storageFold.open=window.paperAppearance.style!=='creative';const summary=document.createElement('summary');summary.textContent='数据与备份';footer.before(storageFold);storageFold.append(summary,footer)}
  const toolbar=document.querySelector('.research-toolbar');
  if(toolbar){const fold=document.createElement('details');fold.className='research-disclosure';const summary=document.createElement('summary');summary.textContent='研究工具';toolbar.before(fold);fold.append(summary,toolbar)}
+ const readerControls=document.querySelector('.reader-controls');
+ if(readerControls){
+  const more=document.createElement('details');more.className='reader-more';
+  const summary=document.createElement('summary');summary.textContent='更多';more.append(summary);
+  const menu=document.createElement('div');menu.className='reader-more-menu';
+  for(const id of ['evidenceReaderOpen','bookmarkPage']){const item=document.getElementById(id);if(item)menu.append(item)}
+  more.append(menu);readerControls.append(more);
+ }
+ const notice=document.querySelector('.ai-notice');
+ if(notice){const disclosure=document.createElement('details');disclosure.className='ai-notice-disclosure';const summary=document.createElement('summary');summary.textContent='翻译说明与数据去向';notice.before(disclosure);disclosure.append(summary,notice)}
+ const list=document.querySelector('#list');
+ function revealCreativeDetail(event){
+  if(window.paperAppearance.style!=='creative'||!event.target.closest('[data-id]')||document.querySelector('#search').value.trim())return;
+  if(event.type==='keydown'&&!['Enter',' '].includes(event.key))return;
+  requestAnimationFrame(()=>{const detail=document.querySelector('.workspace:not(.reading-mode)>.detail');if(detail&&detail.getBoundingClientRect().top>window.innerHeight-160)detail.scrollIntoView({block:'start',behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})});
+ }
+ list?.addEventListener('click',revealCreativeDetail);list?.addEventListener('keydown',revealCreativeDetail);
 }

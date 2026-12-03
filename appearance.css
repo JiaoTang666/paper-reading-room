@@ -67,3 +67,91 @@ body.focus-reading .research-disclosure{display:none}
 @media(max-width:1100px){:root[data-appearance="creative"] .page{display:block}:root[data-appearance="creative"] .stats{display:grid;margin:12px 0}:root[data-appearance="creative"] .research-disclosure{margin-top:12px}}
 @media(max-width:760px){:root[data-appearance="minimal"] .app{display:block}:root[data-appearance="creative"] .sidebar{flex-wrap:wrap;gap:10px;padding:12px 16px}:root[data-appearance="creative"] .brand{margin-right:auto}:root[data-appearance="creative"] .sidebar nav{order:3;width:100%;overflow-x:auto}:root[data-appearance="creative"] .navitem{width:auto}.top-actions{gap:8px}.top-actions .appearance-control span{display:none}.reader-head .appearance-control select{max-width:110px}}
 @media(max-width:480px){.appearance-control select{max-width:110px;font-size:12px}.reader-head{flex-wrap:wrap}.reader-head .appearance-control{margin-left:auto}.topbar{gap:8px}.workspace.reading-mode .reader-controls{gap:5px}}
+
+/* Keep the paper controls close at hand and put occasional tools in one menu. */
+.reader-controls{position:relative}
+.reader-more{position:relative;flex:none}
+.reader-more>summary{display:flex;align-items:center;min-height:34px;padding:7px 11px;border:1px solid #d8e4dd;border-radius:9px;background:#fff;color:#3c6251;font-size:13px;font-weight:600;cursor:pointer;list-style:none}
+.reader-more>summary::-webkit-details-marker,.ai-notice-disclosure>summary::-webkit-details-marker{display:none}
+.reader-more>summary:after{content:'⌄';margin-left:6px}
+.reader-more-menu{position:absolute;top:calc(100% + 5px);left:0;z-index:20;display:grid;gap:5px;min-width:145px;padding:7px;border:1px solid var(--appearance-border);border-radius:10px;background:#fff;box-shadow:0 12px 30px #1e322d25}
+.reader-more-menu button{justify-content:flex-start;white-space:nowrap}
+.ai-notice-disclosure{margin:0 0 12px;border:1px solid var(--appearance-border);border-radius:9px}
+.ai-notice-disclosure>summary{padding:9px 11px;color:var(--appearance-muted);font-size:13px;font-weight:600;cursor:pointer;list-style:none}
+.ai-notice-disclosure>summary:before{content:'›';display:inline-block;margin-right:8px;font-size:16px}
+.ai-notice-disclosure[open]>summary:before{transform:rotate(90deg)}
+.ai-notice-disclosure .ai-notice{margin:0 9px 9px}
+
+/* The book room treats the library as an index alongside a reading desk. */
+:root[data-appearance="study"] .sidebar{background:#173d34}
+:root[data-appearance="study"] .page{max-width:1660px}
+:root[data-appearance="study"] .intro{height:132px;padding:23px 28px;background:#e7f0e8}
+:root[data-appearance="study"] .intro h1{font-family:Georgia,"Songti SC","SimSun",serif;font-weight:600;font-size:28px;letter-spacing:.04em}
+:root[data-appearance="study"] .stats>div{border:0;background:transparent;box-shadow:none;border-left:1px solid #cfdfd3;border-radius:0;padding:10px 20px}
+:root[data-appearance="study"] .stats{gap:0;margin:16px 0 20px}
+:root[data-appearance="study"] .workspace:not(.reading-mode){grid-template-columns:minmax(320px,.82fr) minmax(480px,1.4fr);gap:18px}
+:root[data-appearance="study"] .library{background:#fcfdfb}
+:root[data-appearance="study"] .paper{border-bottom:1px solid #e8eee8;border-radius:0;padding:16px 12px}
+:root[data-appearance="study"] .paper.selected{border-radius:9px}
+:root[data-appearance="study"] .workspace.reading-mode .reader{background:#f9fbf8}
+:root[data-appearance="study"] .workspace.reading-mode .ai-panel,:root[data-appearance="study"] .workspace.reading-mode .detail{background:#fff}
+
+/* Minimal is a compact list-and-inspector workspace, without dashboard decoration. */
+:root[data-appearance="minimal"] .page{padding-top:18px}
+:root[data-appearance="minimal"] .intro{min-height:0;padding:5px 2px 12px;background:transparent;border:0}
+:root[data-appearance="minimal"] .intro .eyebrow,:root[data-appearance="minimal"] .intro p{display:none}
+:root[data-appearance="minimal"] .intro h1{margin:0;font:600 20px/1.35 Inter,"Microsoft YaHei",sans-serif;letter-spacing:0}
+:root[data-appearance="minimal"] .stats{display:flex;gap:0;margin:0 0 14px;padding:0 2px}
+:root[data-appearance="minimal"] .stats>div{display:flex;gap:6px;align-items:baseline;padding:0 16px 0 0;margin-right:16px;border:0;border-right:1px solid #d9e0e5;background:none;box-shadow:none}
+:root[data-appearance="minimal"] .stats>div:last-child{border:0}:root[data-appearance="minimal"] .stats strong{font:600 14px/1.4 Inter,"Microsoft YaHei",sans-serif}
+:root[data-appearance="minimal"] .stats small{display:none}
+:root[data-appearance="minimal"] .research-disclosure{margin-bottom:10px;box-shadow:none}
+:root[data-appearance="minimal"] .workspace:not(.reading-mode){grid-template-columns:minmax(400px,1.2fr) minmax(370px,1fr);gap:1px;overflow:hidden;border:1px solid #dce2e7;border-radius:10px;background:#dce2e7}
+:root[data-appearance="minimal"] .workspace:not(.reading-mode)>.panel{border:0;border-radius:0;box-shadow:none}
+:root[data-appearance="minimal"] .paper-list{gap:0;padding:0 14px 14px}
+:root[data-appearance="minimal"] .paper{padding:13px 10px;border:0;border-bottom:1px solid #ebeff2;border-radius:0}
+:root[data-appearance="minimal"] .paper h3{font-size:14px;font-weight:600;color:#233744}
+:root[data-appearance="minimal"] .paper.selected{border-radius:6px;box-shadow:inset 3px 0 #587a91}
+:root[data-appearance="minimal"] .workspace.reading-mode{gap:1px;background:#ccd5db}
+:root[data-appearance="minimal"] .workspace.reading-mode .reader,:root[data-appearance="minimal"] .workspace.reading-mode .ai-panel,:root[data-appearance="minimal"] .workspace.reading-mode .detail{border:0;border-radius:0;box-shadow:none}
+:root[data-appearance="minimal"] .workspace.reading-mode .reader-head{padding:9px 13px 4px}
+:root[data-appearance="minimal"] .workspace.reading-mode .reading-layout-controls{padding-bottom:5px}
+:root[data-appearance="minimal"] .workspace.reading-mode #pdfFrame{border:0;border-radius:3px;margin:8px 8px 8px;width:calc(100% - 16px)}
+
+/* Creative places the library front and centre, with a separate full-width desk below. */
+:root[data-appearance="creative"] .page{grid-template-columns:minmax(0,1fr) minmax(360px,.72fr);align-items:stretch}
+:root[data-appearance="creative"] .intro{min-height:128px;padding:22px 28px;background:#e9e2f2}
+:root[data-appearance="creative"] .intro h1{font-size:26px;letter-spacing:.02em}
+:root[data-appearance="creative"] .stats>div{padding:12px 16px;border-radius:12px}
+:root[data-appearance="creative"] .workspace:not(.reading-mode){display:grid;grid-template-columns:minmax(0,1fr);gap:18px}
+:root[data-appearance="creative"] .workspace:not(.reading-mode)>.library,:root[data-appearance="creative"] .workspace:not(.reading-mode)>.detail{min-height:0}
+:root[data-appearance="creative"] .workspace:not(.reading-mode)>.detail{width:100%}
+:root[data-appearance="creative"] .library .section-head{padding:22px 24px 12px}
+:root[data-appearance="creative"] .library .search-wrap{max-width:620px}
+:root[data-appearance="creative"] .paper-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px;max-height:540px;padding:8px 20px 22px}
+:root[data-appearance="creative"] .paper{position:relative;display:flex;flex-direction:column;min-height:152px;padding:17px;border:1px solid #e8e1ee;border-radius:14px;background:#fdfbff;box-shadow:0 5px 16px #56486c0b}
+:root[data-appearance="creative"] .paper:before{content:'论文';display:block;width:max-content;margin-bottom:12px;padding:4px 9px;border-radius:7px;background:#eee8f7;color:#695e91;font-size:11px;font-weight:700;letter-spacing:.08em}
+:root[data-appearance="creative"] .paper:nth-child(3n+2):before{background:#faece2;color:#9d684b}
+:root[data-appearance="creative"] .paper:nth-child(3n):before{background:#e2f1ea;color:#4d8270}
+:root[data-appearance="creative"] .paper:hover{transform:translateY(-3px);box-shadow:0 12px 24px #56486c18}
+:root[data-appearance="creative"] .paper.selected{background:#f2eafa;border-color:#b7a2ce;box-shadow:0 0 0 2px #d7c8e7}
+:root[data-appearance="creative"] .paper h3{font-size:15px;line-height:1.5;color:#383448}
+:root[data-appearance="creative"] .paper .meta{margin-top:auto}
+:root[data-appearance="creative"] .paper-list>.empty{grid-column:1/-1;padding:32px 20px}
+:root[data-appearance="creative"] .workspace:not(.reading-mode) .welcome{padding:32px 20px}
+:root[data-appearance="creative"] .workspace:not(.reading-mode) .welcome-art{height:78px;transform:scale(.7);transform-origin:top center;margin-bottom:0}
+:root[data-appearance="creative"] .workspace.reading-mode .reader-head,:root[data-appearance="creative"] .workspace.reading-mode .dialog-head,:root[data-appearance="creative"] .workspace.reading-mode .detail-header{background:#fbf8fe}
+:root[data-appearance="creative"] .workspace.reading-mode .reader-controls button,:root[data-appearance="creative"] .reader-more>summary{border-radius:16px}
+:root[data-appearance="creative"] .workspace.reading-mode #pdfFrame{border-radius:4px}
+html[data-appearance] body.focus-reading .stats{display:none}
+
+@media(max-width:1100px){
+ :root[data-appearance="study"] .workspace:not(.reading-mode),:root[data-appearance="minimal"] .workspace:not(.reading-mode){grid-template-columns:minmax(0,1fr)}
+ :root[data-appearance="minimal"] .workspace.reading-mode{gap:10px;background:transparent}
+}
+@media(max-width:760px){
+ :root[data-appearance="study"] .stats{display:grid;grid-template-columns:1fr 1fr}
+ :root[data-appearance="minimal"] .stats{flex-wrap:wrap;row-gap:8px}
+ :root[data-appearance="creative"] .paper-list{grid-template-columns:repeat(auto-fill,minmax(155px,1fr));padding-left:12px;padding-right:12px}
+ .detail-header{gap:8px;flex-wrap:wrap}.detail-actions{flex-wrap:wrap}
+}
