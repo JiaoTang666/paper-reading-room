@@ -1,10 +1,13 @@
 import threading
+import os
+import tempfile
 import unittest
 import urllib.error
 import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 import sys
+from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import ai_local_server as app
@@ -42,6 +45,20 @@ class StaticServerTests(unittest.TestCase):
                     except urllib.error.HTTPError as exc:
                         status = exc.code
                     self.assertEqual(status, expected)
+
+    def test_google_component_lookup_checks_workspace_sibling(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            sibling = root / '开源翻译工具' / 'PDFMathTranslate'
+            executable = sibling / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+            executable.parent.mkdir(parents=True)
+            executable.touch()
+            fake_module = root / 'repo' / 'web' / 'ai_local_server.py'
+            with patch.object(app, '__file__', str(fake_module)), patch.dict(os.environ, {}, clear=False):
+                os.environ.pop('PAPER_PDFMATH_DIR', None)
+                self.assertEqual(app.pdfmath_project(), sibling)
+                os.environ['PAPER_PDFMATH_DIR'] = str(root / 'explicit')
+                self.assertEqual(app.pdfmath_project(), root / 'explicit')
 
 
 if __name__ == '__main__':

@@ -117,10 +117,21 @@ def translation_worker_env():
             env[scheme.upper() + '_PROXY'] = proxies[scheme]
     return env
 
+def pdfmath_project():
+    explicit = os.environ.get('PAPER_PDFMATH_DIR')
+    if explicit:
+        return Path(explicit)
+    base = Path(__file__).resolve().parent.parent
+    candidates = [base / '开源翻译工具' / 'PDFMathTranslate',
+                  base.parent / '开源翻译工具' / 'PDFMathTranslate']
+    executable = Path('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
+    return next((path for path in candidates if (path / '.venv' / executable).is_file()), candidates[0])
+
+
 def ask_pdfmath_google(text):
     if len(text) > 5000:
         raise ValueError('开源翻译每次最多处理 5000 字，请分段翻译。')
-    project = Path(os.environ.get('PAPER_PDFMATH_DIR', str(Path(__file__).resolve().parent.parent / '开源翻译工具' / 'PDFMathTranslate')))
+    project = pdfmath_project()
     python = project / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
     worker = Path(__file__).resolve().parent / 'pdfmath_worker.py'
     if not python.is_file() or not worker.is_file():
@@ -356,7 +367,7 @@ class Handler(SimpleHTTPRequestHandler):
         if not PDF_TRANSLATION_LOCK.acquire(blocking=False):
             return self.json_response(409, {'error': '已有 PDF 翻译正在进行，请稍后再试。'})
         try:
-            project = Path(os.environ.get('PAPER_PDFMATH_DIR', str(Path(__file__).resolve().parent.parent / '开源翻译工具' / 'PDFMathTranslate')))
+            project = pdfmath_project()
             python = project / '.venv' / ('Scripts/python.exe' if os.name == 'nt' else 'bin/python')
             if not python.is_file():
                 return self.json_response(503, {'error': '未找到 PDFMathTranslate 本机组件，请查看安装说明。'})

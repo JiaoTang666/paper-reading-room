@@ -15,8 +15,8 @@ for(const id of ['aiSetConfig','aiClearConfig','aiConnectLocal'])$('#'+id).addEv
 $('#pdfTranslateRun').onclick=async()=>{
  if(pdfTranslateBusy)return;
  if(!readingDocument||pdfOwner!==selected){$('#pdfTranslateStatus').textContent='请先打开这篇论文的 PDF。';return}
- if(!aiConfig||aiConfig.direct){$('#pdfTranslateStatus').textContent='请先启动本机助手，再点击上方“连接本机助手”。';return}
  const owner=selected,doc=readingDocument,scope=$('#pdfTranslateScope').value,engine=$('#pdfTranslateEngine').value;
+ if(engine==='api'&&(!aiConfig||aiConfig.direct)){$('#pdfTranslateStatus').textContent='请先启动本机助手，再点击上方“连接本机助手”。';return}
  if(!['api','google'].includes(engine)){$('#pdfTranslateStatus').textContent='请选择翻译引擎。';return}
  if(engine==='api'&&!aiConfig.capabilities?.pdf_api){$('#pdfTranslateStatus').textContent='当前本机助手版本不支持大模型 PDF 翻译。请下载新版并重启助手，再重新连接。';return}
  const current=aiTabConfig||aiConfig;if(engine==='api'&&(!current?.model||(!aiTabConfig&&!current.configured))){$('#aiSettings').open=true;$('#pdfTranslateStatus').textContent='请先在 API 设置中配置服务商、模型和密钥。';return}
@@ -27,9 +27,11 @@ $('#pdfTranslateRun').onclick=async()=>{
  }
  const target=engine==='api'?(current.base||current.destination)+' · '+current.model:'Google 翻译',range=scope==='all'?'整篇论文':scope==='current'?'第 '+readingPage+' 页':'第 '+pages+' 页';
  if(!confirm('将翻译'+range+'。\n\n所选页面的文字会发送至：'+target+(engine==='api'?'。\n大模型按段请求，可能产生费用；建议先试译一页。':'。')+'\n\n请确认后继续。'))return;
- const tabConfig=aiTabConfig?{...aiTabConfig}:null,token=aiConfig.token,bridge=aiConfig.bridge;
+ const tabConfig=aiTabConfig?{...aiTabConfig}:null;
  pdfTranslateBusy=true;$('#pdfTranslateRun').disabled=true;clearPdfTranslation();$('#pdfTranslateStatus').textContent='正在生成译文；整篇可能需要数分钟，首次使用可能需要下载字体。请保持页面和本机助手打开。';
  try{
+  const service=engine==='google'?await googleService():aiConfig,token=service.token,bridge=service.bridge;
+  if(owner!==selected||doc!==readingDocument)throw Error('论文已切换，请重新操作。');
   const bytes=await doc.getData();
   if(bytes.length>30*1024*1024)throw Error('PDF 超过 30 MB，请先缩小文件。');
   let body=bytes,contentType='application/pdf';
