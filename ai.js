@@ -26,7 +26,7 @@ $('#aiConnectLocal').onclick=async()=>{
  catch{$('#aiStatus').textContent='连接失败：请先启动新版本机助手，并允许浏览器访问本机网络；如已启动，请关闭旧版后重启。'}finally{clearTimeout(timer);button.disabled=false;if(typeof showPdfTranslateDestination==='function')showPdfTranslateDestination()}
 };
 async function googleService(signal){
- if(aiConfig&&!aiConfig.direct)return aiConfig;
+ if(aiConfig&&!aiConfig.direct&&!aiConfig.bridge)return aiConfig;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
  const abort=()=>controller.abort();if(signal){if(signal.aborted)abort();else signal.addEventListener('abort',abort,{once:true})}
  try{const response=await fetch('http://127.0.0.1:18765/api/config',{mode:'cors',cache:'no-store',redirect:'error',credentials:'omit',targetAddressSpace:'loopback',signal:controller.signal});if(!response.ok)throw Error();const config=await response.json();if(typeof config.token!=='string'||typeof config.configured!=='boolean')throw Error();return {...config,direct:false,bridge:true}}

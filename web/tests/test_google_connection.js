@@ -10,6 +10,7 @@ async function run(){
  vm.createContext(ctx);vm.runInContext(functionSource,ctx);
  const connected=await ctx.googleService();assert.equal(connected.bridge,true);assert.equal(connected.token,'synthetic');assert.equal(ctx.aiConfig,direct);assert.equal(ctx.aiConfig.direct,true);
  ctx.aiConfig={direct:false,token:'already-connected'};assert.equal((await ctx.googleService()).token,'already-connected');assert.equal(calls,1);
+ ctx.aiConfig={direct:false,bridge:true,token:'old-token'};assert.equal((await ctx.googleService()).token,'synthetic');assert.equal(ctx.aiConfig.token,'old-token');assert.equal(calls,2);
  ctx.aiConfig=direct;ctx.fetch=async()=>{throw new TypeError('offline')};await assert.rejects(ctx.googleService(),/无法自动连接本机助手/);
  console.log('Automatic Google connection preserves API routing and reports offline service.');
 }
