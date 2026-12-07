@@ -144,6 +144,8 @@ body.focus-reading .research-disclosure{display:none}
 :root[data-appearance="creative"] .workspace.reading-mode .reader-controls button,:root[data-appearance="creative"] .reader-more>summary{border-radius:16px}
 :root[data-appearance="creative"] .workspace.reading-mode #pdfFrame{border-radius:4px}
 html[data-appearance] body.focus-reading .stats{display:none}
+/* Reading uses the available viewport in every appearance; library width stays bounded. */
+html[data-appearance] body.focus-reading .page{max-width:none;padding:10px}
 
 @media(max-width:1100px){
  :root[data-appearance="study"] .workspace:not(.reading-mode),:root[data-appearance="minimal"] .workspace:not(.reading-mode){grid-template-columns:minmax(0,1fr)}
