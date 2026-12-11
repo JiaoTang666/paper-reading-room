@@ -1,0 +1,93 @@
+/* Reading toolbar and the in-pane navigation drawer. */
+#reader{--ink:#294940;--accent:#236b54;--wash:#e9f3ed;--line:#dde8e1;--paper:#fff;container:paper / inline-size}
+[data-appearance=minimal] #reader{--ink:#263344;--accent:#255aba;--wash:#eaf1ff;--line:#e2e7ed}
+[data-appearance=creative] #reader{--ink:#46385b;--accent:#745195;--wash:#f0eafa;--line:#e7dfef;--paper:#fffdff}
+#reader [hidden]{display:none!important}
+#reader button{cursor:pointer}
+#reader button:disabled{cursor:default;opacity:.4}
+#reader .reader-head{display:flex;align-items:center;gap:8px;flex-wrap:nowrap;padding:10px 13px 6px;color:var(--ink)}
+#reader .reader-head>div:first-child{display:flex;align-items:center;gap:9px;min-width:0;flex:1}
+#reader .reader-head .section-kicker,#reader .pdf-note-hint,#reader.flow-ready #pdfStatus.flow-stored{display:none}
+#reader .reader-head h2{min-width:0;font-size:15px;line-height:1.6;letter-spacing:.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;margin:0}
+#flowPercent{font-variant-numeric:tabular-nums;font-weight:600;font-size:11px;color:var(--accent)}
+#reader .appearance-control{margin:0}
+#reader .appearance-control select{font-size:12px;min-height:30px;padding-block:4px}
+#reader .reader-controls{display:flex;align-items:center;justify-content:flex-start;gap:8px;flex-wrap:wrap;margin:0;padding:1px 12px 8px}
+#reader .flow-group,#reader .tool-group-trigger,#flowDrawer .flow-tabs{display:flex;align-items:center;gap:3px}
+#reader .flow-group{font-size:13px;color:var(--ink);font-variant-numeric:tabular-nums}
+#reader .reader-controls>.flow-group+.flow-group{position:relative;padding-left:9px}
+#reader .reader-controls>.flow-group+.flow-group:before{content:'';height:16px;width:1px;background:var(--line);position:absolute;left:0}
+#reader .flow-group button,#reader .tool-group-trigger,#flowDrawer .flow-tabs button,#closeReader,#flowDrawer .pdf-search-controls button{
+ background:transparent;border:0;box-shadow:none;display:inline-flex;gap:5px;justify-content:center;align-items:center;
+ color:var(--ink);font-size:13px;font-weight:550;line-height:1;min-height:30px;min-width:29px;padding:5px;border-radius:7px;white-space:nowrap}
+#reader .flow-group svg,#reader .tool-group-trigger svg,#closeReader svg{width:17px;height:17px;stroke:currentColor;fill:none}
+#reader .flow-group button:is(:hover,[aria-expanded=true]):not(:disabled),#reader .tool-group-trigger:is(:hover,[aria-expanded=true]),#reader #closeReader:hover,
+#flowDrawer .flow-tabs button:is(:hover,[aria-pressed=true]):not(:disabled),#flowDrawer .pdf-search-controls button:hover{background:var(--wash);color:var(--accent)}
+#reader .tool-group-trigger:after{display:none}
+#reader .flow-more{margin-left:auto}
+#reader #pdfPage{width:42px;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:6px;text-align:center;padding:4px;color:var(--ink);appearance:textfield;background:var(--paper)}
+#pdfPage::-webkit-inner-spin-button,#pdfPage::-webkit-outer-spin-button{appearance:none}
+#reader #pageCount{white-space:nowrap;color:var(--ink);opacity:.8}
+#reader #zoomLevel{font-size:12px;color:var(--ink)}
+#reader .reading-layout-controls{padding:3px;display:grid;grid-template-columns:1fr;gap:4px}
+#reader .reading-layout-controls>span:first-child{display:none}
+#reader .reading-layout-controls .splitter-hint{font-size:11px;line-height:1.5;white-space:normal;margin:4px}
+#reader .reading-layout-controls button,#flowMode{border:0;background:none;color:var(--ink);font-size:13px;padding:9px;min-height:32px;border-radius:7px}
+#reader .reading-layout-controls button:is(:hover,[aria-pressed=true]),#flowMode:hover{background:var(--wash);color:var(--accent)}
+#reader #flowMode{border-top:1px solid var(--line);text-align:left}
+#flowMode:after{content:"切换";float:right;font-size:11px;color:var(--accent)}
+#reader .flow-progress{height:2px;background:var(--line);margin:0 10px;flex:none}
+.flow-progress i{display:block;background:var(--accent);width:0;height:100%}
+.flow-stage{position:relative;flex:1;display:flex;min-width:0;min-height:230px;margin:0 9px 9px}
+#reader:not(.flow-ready) .flow-stage:has(#pdfFrame.hidden){display:none}
+body.focus-reading #reader .flow-stage #pdfFrame{isolation:isolate;flex:1;width:auto;min-width:0;margin:0;border:0;border-radius:0 0 9px 9px;height:100%;min-height:0;overflow-anchor:none;scrollbar-gutter:stable;outline-offset:-3px}
+.pdf-viewer .pdf-page{flex:none;margin:10px auto 14px;overflow:hidden}
+.pdf-page:not([data-ready]):before{content:attr(data-page);position:absolute;top:22px;left:50%;color:#93a19c;font-size:12px}
+.flow-retry{position:absolute;top:65px;left:50%;transform:translateX(-50%);border:0;border-radius:7px;background:var(--wash);padding:12px;color:var(--ink)}
+.pdf-page .paper-hit,.pdf-page .paper-link{position:absolute;border-radius:2px;z-index:2}
+.pdf-page .paper-hit{background:#ffda5e70;pointer-events:none;mix-blend-mode:multiply}
+.pdf-page .paper-hit.chosen{background:#ff9b3b99;outline:2px solid #e7882a}
+.pdf-page .paper-link{cursor:pointer;z-index:3}
+.pdf-page .paper-link:is(:hover,:focus-visible){background:#459ada22;box-shadow:inset 0 -1px #4085c4}
+.pdf-page .reading-note-pin:after{content:'✎'}
+.pdf-page .pdf-source-highlight{z-index:4}
+#flowDrawer{position:absolute;inset:0 auto 0 0;width:min(270px,100%);background:var(--paper);border-right:1px solid var(--line);color:var(--ink);display:flex;flex-direction:column;z-index:10;box-shadow:6px 8px 24px #152c4020;border-radius:0 0 12px 8px;overflow:hidden}
+.selection-review-clean [hidden]{display:none!important}
+.flow-stage.docked #flowDrawer{position:relative;box-shadow:none;flex:none;border-radius:0}
+#flowDrawer .flow-tabs{padding:10px 8px 9px;border-bottom:1px solid var(--line)}
+#flowDrawer .flow-tabs [data-flow]{padding-inline:9px}
+#flowPin{margin-left:auto}
+.flow-scan{position:absolute;bottom:12px;left:50%;transform:translateX(-50%);background:var(--paper);color:var(--ink);font-size:12px;padding:6px 10px;border-radius:8px;box-shadow:0 2px 10px #172e4115;pointer-events:none}
+#reader #flowMatch{position:absolute;right:20px;top:12px;z-index:7;padding:3px 5px;background:var(--paper);border:1px solid var(--line);border-radius:10px;box-shadow:0 3px 13px #172e4120}
+input#pdfSearchInput::-webkit-search-cancel-button{display:none}
+#flowCount{min-width:54px;text-align:center;font-size:12px;color:var(--accent)}
+#flowOutline,#flowDrawer details,#flowDrawer .pdf-search-body{display:flex;flex:1;flex-direction:column;min-height:0;margin:0;border:none;overflow:auto}
+#flowDrawer details>summary{display:none}
+#flowDrawer .pdf-search-body,#flowDrawer #pdfBookmarks{padding:10px}
+#flowDrawer p{font-size:12px;color:var(--ink);opacity:.7;margin:10px 3px;line-height:1.5}
+#flowDrawer #flowOutlineStatus{margin-inline:14px}
+#flowTree,#flowDrawer #pdfSearchResults,#flowDrawer #bookmarkList{position:relative;overflow:auto;max-height:none;flex:1;overscroll-behavior:contain;scrollbar-width:thin;padding:0 5px 10px}
+#flowDrawer #pdfSearchResults{padding:0}
+#flowDrawer .pdf-search-result{padding:9px 7px;border-top:1px solid var(--line);border-radius:5px;color:var(--ink);overflow-wrap:anywhere}
+#flowDrawer .pdf-search-result b{color:var(--accent);font-size:12px}
+#flowDrawer .pdf-search-result[aria-current],#flowDrawer .pdf-search-result:hover{background:var(--wash)}
+#flowDrawer .flow-row{display:flex;align-items:flex-start;gap:0;padding-block:1px}
+.flow-row button{display:flex;align-items:baseline;justify-content:space-between;gap:5px;text-align:left;flex:1;overflow-wrap:anywhere;font:inherit;font-size:13px;line-height:1.5;color:var(--ink);background:transparent;border:0;border-radius:6px;padding:6px}
+.flow-row button:first-child{flex:0 0 19px;padding:7px 1px}
+.flow-row button[aria-expanded=true] svg{transform:rotate(90deg)}
+.flow-row button:is(:hover,[aria-current]){background:var(--wash);color:var(--accent)}
+.flow-row button[aria-current]{font-weight:650}
+.flow-row small{opacity:.7}
+@container paper (max-width:540px){
+ #reader .reader-controls{gap:3px;padding-inline:6px}
+ #reader .reader-controls>.flow-group{gap:0}
+ #reader .reader-controls>.flow-group+.flow-group{padding-left:1px}
+ #reader .flow-group button,#reader .tool-group-trigger{min-width:24px;padding:3px}
+ #reader .reader-controls>.flow-group+.flow-group:before,#flowNav span,#reader .flow-layout .tool-group-trigger span,#flowPercent{display:none}
+}
+@container paper (max-width:390px){
+ #reader #flowFind{display:none}
+ #reader #pdfPage{width:32px}
+ #reader .reader-head{padding-inline:6px;gap:4px}
+}
+@media(max-width:1100px){#reader .flow-stage{flex:none;height:68dvh;min-height:360px}}

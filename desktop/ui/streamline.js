@@ -73,12 +73,13 @@
 
  const controls=document.querySelector('.reader-controls');
  const byId=id=>document.getElementById(id);
- const pageLabel=byId('pdfPage')?.closest('label');
- const pageGroup=makeGroup('页码与缩放',[pageLabel,byId('gotoPage'),byId('zoomOut'),byId('zoomFit'),byId('zoomLevel'),byId('zoomIn')],'tool-group-pages');
- const searchGroup=makeGroup('查找与书签',[byId('pdfSearch'),byId('pdfBookmarks'),byId('bookmarkPage')],'tool-group-search');
- const moreGroup=makeGroup('更多工具',[byId('evidenceReaderOpen')]);
+ const layout=document.querySelector('.reading-layout-controls');
+ const mode=document.createElement('button');mode.type='button';mode.id='flowMode';
+ const group=makeGroup('阅读布局',[layout,mode],'flow-layout');
+ const more=makeGroup('更多工具',['selectPdf','captureText','aiOpen','evidenceReaderOpen'].map(byId),'flow-more');
+ byId('pdfBookmarks').querySelector('summary').after(byId('bookmarkPage'));
  controls.querySelector('.reader-more')?.remove();
- controls.append(pageGroup,searchGroup,moreGroup);
+ controls.append(group,more);
  const detailActions=document.querySelector('.detail-actions');
  const paperGroup=makeGroup('论文操作',[byId('openPaper'),byId('openCode'),byId('lookupDoi'),byId('extractPaperInfo'),byId('exportNote'),byId('deleteBtn')],'tool-group-paper');
  detailActions.append(paperGroup);

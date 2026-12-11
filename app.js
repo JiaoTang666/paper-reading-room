@@ -27,7 +27,7 @@ async function openSearchMatch(id){
  if(hit.tab)setTab(hit.tab);if(hit.field){let section=form.elements[hit.field]?.closest('details');while(section){section.open=true;section=section.parentElement?.closest('details')}}
  if(hit.kind==='card'){const card=document.querySelector('#cardList [data-index="'+hit.index+'"]');card?.scrollIntoView({block:'nearest',behavior:'smooth'})}
  if(hit.kind==='bookmark'){
-  await $('#openReader').onclick();if(selected!==id)return;$('#pdfBookmarks').open=true;
+  await $('#openReader').onclick();if(selected!==id)return;window.readerNav?.openTab('bookmarks');
   if(readingDocument&&Number.isInteger(hit.page)&&hit.page>0&&hit.page<=readingDocument.numPages)await renderPdfPage(hit.page);
  }
 }

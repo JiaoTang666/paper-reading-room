@@ -1,20 +1,64 @@
 'use strict';
-// Render a single PDF page locally, with a selectable text layer. No PDF data leaves the browser.
 let readingDocument=null,readingPage=1,readingToken=0,readingZoom=1,readingFingerprint=null;
-async function fingerprintPdf(bytes){try{if(!globalThis.crypto?.subtle)return null;const digest=await globalThis.crypto.subtle.digest('SHA-256',bytes);return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('')}catch{return null}}
+async function fingerprintPdf(bytes){
+ try{
+  if(!globalThis.crypto?.subtle)return null;
+  const digest=await crypto.subtle.digest('SHA-256',bytes);
+  return Array.from(new Uint8Array(digest),x=>x.toString(16).padStart(2,'0')).join('');
+ }catch{return null}
+}
 if(window.pdfjsLib)pdfjsLib.GlobalWorkerOptions.workerSrc='./vendor/build/pdf.worker.min.js';
 const readerCloseBase=closeReader;
-closeReader=function(){readingToken++;const old=readingDocument;readingDocument=null;readingFingerprint=null;if(old)old.destroy().catch(()=>{});readerCloseBase();$('#pageCount').textContent='/ —';$('#pdfPageCanvas').innerHTML='<canvas id="pdfCanvas"></canvas><div id="pdfTextLayer" class="textLayer"></div>'};
-displayPdf=async function(file,id,stored){window.flushReadingSession?.();const token=++readingToken;readingFingerprint=null;if(pdfUrl){URL.revokeObjectURL(pdfUrl);pdfUrl=null}pdfOwner=id;$('#pdfEmpty').classList.add('hidden');$('#pdfFrame').classList.remove('hidden');$('#pdfStatus').textContent=`${file.name||'论文 PDF'} · ${stored?'已保存在本机资料库':'仅本次可用，请保留原始文件'}；笔记 JSON 不含 PDF`;try{if(!window.pdfjsLib)throw Error('阅读器组件不可用');const bytes=new Uint8Array(await file.arrayBuffer());const fingerprint=await fingerprintPdf(bytes);if(token!==readingToken||id!==selected)return;const doc=await pdfjsLib.getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true}).promise;if(token!==readingToken||id!==selected){await doc.destroy();return}if(readingDocument)await readingDocument.destroy();readingDocument=null;const resume=window.prepareReadingSession?.(id,fingerprint,doc.numPages);readingDocument=doc;readingFingerprint=fingerprint;readingPage=resume?.page||Math.max(1,Math.min(doc.numPages,Number(getPaper()?.pdfPage)||1));$('#pageCount').textContent='/ '+doc.numPages;await renderPdfPage(readingPage);window.finishReadingSession?.(id,doc,resume)}catch(e){if(token!==readingToken)return;window.cancelReadingSession?.();$('#pdfFrame').classList.add('hidden');$('#pdfEmpty').classList.remove('hidden');$('#pdfStatus').textContent='无法显示 PDF：'+(e.message||'文件解析失败')+'。请尝试其他 PDF 或使用外部阅读器。'}};
-async function renderPdfPage(number){if(!readingDocument)return;const doc=readingDocument,token=++readingToken,n=Math.min(doc.numPages,Math.max(1,Number(number)||1));try{const page=await doc.getPage(n);if(token!==readingToken||doc!==readingDocument)return;const base=page.getViewport({scale:1}),width=Math.max(320,$('#pdfFrame').clientWidth-25),scale=Math.min(4,Math.max(.35,width/base.width*readingZoom)),viewport=page.getViewport({scale});const holder=$('#pdfPageCanvas'),canvas=document.createElement('canvas'),layer=document.createElement('div');layer.className='textLayer';layer.id='pdfTextLayer';canvas.id='pdfCanvas';holder.replaceChildren(canvas,layer);holder.style.width=viewport.width+'px';holder.style.height=viewport.height+'px';holder.style.setProperty('--scale-factor',viewport.scale);canvas.width=Math.floor(viewport.width*devicePixelRatio);canvas.height=Math.floor(viewport.height*devicePixelRatio);canvas.style.width=viewport.width+'px';canvas.style.height=viewport.height+'px';await page.render({canvasContext:canvas.getContext('2d'),viewport,transform:[devicePixelRatio,0,0,devicePixelRatio,0,0]}).promise;if(token!==readingToken)return;const content=await page.getTextContent();if(token!==readingToken)return;await pdfjsLib.renderTextLayer({textContentSource:content,container:layer,viewport,textDivs:[]}).promise;if(token!==readingToken)return;readingPage=n;$('#pdfPage').value=n;$('#pageCount').textContent='/ '+doc.numPages;const p=getPaper();if(p){p.pdfPage=n;persist()}$('#pdfFrame').scrollTop=0;return true}catch(e){if(token===readingToken)toast('页面加载失败，请尝试重新选择 PDF');return false}}
-function updateZoom(value){readingZoom=Math.max(.6,Math.min(2.4,Math.round(value*10)/10));$('#zoomLevel').textContent=Math.round(readingZoom*100)+'%';if(readingDocument)renderPdfPage(readingPage)}
-$('#zoomIn').onclick=()=>updateZoom(readingZoom+.2);$('#zoomOut').onclick=()=>updateZoom(readingZoom-.2);$('#zoomFit').onclick=()=>updateZoom(1);
-let resizePdfTimer;window.addEventListener('resize',()=>{clearTimeout(resizePdfTimer);resizePdfTimer=setTimeout(()=>{if(readingDocument)renderPdfPage(readingPage)},250)});
-$('#gotoPage').onclick=()=>renderPdfPage($('#pdfPage').value);$('#prevPage').onclick=()=>renderPdfPage(readingPage-1);$('#nextPage').onclick=()=>renderPdfPage(readingPage+1);
-function validPdfSourceAnchor(anchor,page,text){
- if(!anchor||anchor.version!==1||typeof anchor.pdfSha256!=='string'||!/^[0-9a-f]{64}$/.test(anchor.pdfSha256)||anchor.page!==page||anchor.quote!==String(text||'').trim()||!Array.isArray(anchor.rects)||!anchor.rects.length||anchor.rects.length>256)return false;
- return anchor.rects.every(rect=>Array.isArray(rect)&&rect.length===4&&rect.every(Number.isFinite)&&rect[0]>=0&&rect[1]>=0&&rect[2]>0&&rect[3]>0&&rect[0]+rect[2]<=1.000002&&rect[1]+rect[3]<=1.000002);
+function releaseReadingDocument(){
+ const old=readingDocument;
+ readingDocument=null;readingFingerprint=null;pdfFlow.clear();
+ if(old)old.destroy().catch(()=>{});
 }
+closeReader=function(){
+ readingToken++;releaseReadingDocument();readerCloseBase();
+ $('#pageCount').textContent='/ —';$('#pdfPage').value=1;
+};
+displayPdf=async function(file,id,stored){
+ window.flushReadingSession?.();window.cancelReadingSession?.();
+ const token=++readingToken;releaseReadingDocument();
+ if(pdfUrl){URL.revokeObjectURL(pdfUrl);pdfUrl=null}
+ pdfOwner=id;$('#pdfEmpty').classList.add('hidden');$('#pdfFrame').classList.remove('hidden');
+ const status=stored?(window.PAPER_DESKTOP?'保存在本机资料库':'保存在当前浏览器'):'仅本次可用，请保留原始文件';
+ $('#pdfStatus').textContent=(file.name||'论文 PDF')+' · '+status;
+ $('#pdfStatus').classList.toggle('flow-stored',!!stored);
+ const stale=()=>token!==readingToken||selected!==id||pdfOwner!==id;
+ try{
+  if(!window.pdfjsLib)throw Error('阅读器组件不可用');
+  const bytes=new Uint8Array(await file.arrayBuffer()),fingerprint=await fingerprintPdf(bytes);
+  if(stale())return;
+  const doc=await pdfjsLib.getDocument({data:bytes,isEvalSupported:false,useSystemFonts:true}).promise;
+  if(stale()){await doc.destroy();return}
+  const resume=window.prepareReadingSession(id,fingerprint,doc.numPages);
+  readingDocument=doc;readingFingerprint=fingerprint;
+  await pdfFlow.init(doc,resume);
+  if(!stale())window.finishReadingSession(id,doc,resume);
+ }catch(e){
+  if(stale())return;
+  window.cancelReadingSession();releaseReadingDocument();
+  $('#pdfFrame').classList.add('hidden');$('#pdfEmpty').classList.remove('hidden');
+  $('#pdfStatus').classList.remove('flow-stored');
+  $('#pdfStatus').textContent='无法显示 PDF：'+(e.message||'文件解析失败')+'。请尝试其他 PDF 或使用外部阅读器。';
+ }
+};
+function renderPdfPage(number){return pdfFlow.jump(number)}
+function updateZoom(value){
+ readingZoom=Math.max(.6,Math.min(2.4,Math.round(value*10)/10));
+ $('#zoomLevel').textContent=Math.round(readingZoom*100)+'%';
+ pdfFlow.resize(true);
+}
+$('#zoomIn').onclick=()=>updateZoom(readingZoom+.2);
+$('#zoomOut').onclick=()=>updateZoom(readingZoom-.2);
+$('#zoomFit').onclick=()=>updateZoom(1);
+function goToPage(){const n=$('#pdfPage').value;$('#pdfPage').blur();return renderPdfPage(n)}
+$('#gotoPage').onclick=goToPage;
+$('#prevPage').onclick=()=>pdfFlow.jump(readingPage-1,{history:false});
+$('#nextPage').onclick=()=>pdfFlow.jump(readingPage+1,{history:false});
+$('#pdfPage').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();goToPage()}};
 async function locatePaperCard(card){
  const owner=selected,page=Number(card?.page);
  if(!owner||!Number.isSafeInteger(page)||page<1){toast('此笔记未记录有效页码');return}
@@ -22,16 +66,17 @@ async function locatePaperCard(card){
  if(owner!==selected)return;
  const doc=readingDocument;if(!doc||pdfOwner!==owner){toast('请先重新关联这篇论文的 PDF');return}
  if(page>doc.numPages){toast('当前 PDF 没有第 '+page+' 页，请检查是否关联了原文件');return}
- const rendered=await renderPdfPage(page);if(!rendered||owner!==selected||doc!==readingDocument||readingPage!==page)return;
  const anchor=card.sourceAnchor;
- if(!anchor){toast('已跳转到第 '+page+' 页；此笔记没有保存精确位置');return}
- if(!readingFingerprint||anchor.pdfSha256!==readingFingerprint){toast('已跳转到第 '+page+' 页；PDF 文件无法确认或已更换，未高亮');return}
- if(!validPdfSourceAnchor(anchor,page,card.text)){toast('已跳转到第 '+page+' 页；选区或笔记内容已变化，未高亮');return}
- const holder=$('#pdfPageCanvas'),frame=$('#pdfFrame'),marks=[];
- for(const [x,y,width,height] of anchor.rects){const mark=document.createElement('span');mark.className='pdf-source-highlight';mark.style.left=(x*100)+'%';mark.style.top=(y*100)+'%';mark.style.width=(width*100)+'%';mark.style.height=(height*100)+'%';holder.append(mark);marks.push(mark)}
- const [x,y]=anchor.rects[0];frame.scrollTop=Math.max(0,holder.offsetTop+y*holder.clientHeight-frame.clientHeight*.3);frame.scrollLeft=Math.max(0,holder.offsetLeft+x*holder.clientWidth-frame.clientWidth*.2);
- setTimeout(()=>marks.forEach(mark=>mark.remove()),8000);toast('已定位原文，临时高亮将在片刻后消失');
+ let reason='';
+ if(!anchor)reason='此笔记没有保存精确位置';
+ else if(!readingFingerprint||anchor.pdfSha256!==readingFingerprint)reason='PDF 文件无法确认或已更换，未高亮';
+ else if(!validPdfSourceAnchor(anchor,page,card.text)||pdfAnchorParts(anchor).at(-1).page>doc.numPages)reason='选区或笔记内容已变化，未高亮';
+ if(reason){if(await renderPdfPage(page))toast('已跳转到第 '+page+' 页；'+reason);return}
+ const parts=pdfAnchorParts(anchor),[x,y]=parts[0].rects[0];
+ if(parts.length>1&&!pdfFlow.continuous)pdfFlow.mode(true);
+ if(!await pdfFlow.jump(page,{point:{x,y}})||doc!==readingDocument||owner!==selected)return;
+ pdfFlow.highlight(parts);toast(parts.length===2?'已高亮第 '+page+'–'+(page+1)+' 页原文':'已定位并临时高亮原文');
 }
 $('#captureText').addEventListener('mousedown',e=>e.preventDefault());
-$('#captureText').onclick=()=>{const selection=getPdfSelection();if(!selection){toast('请先在左侧论文页面选中一段文字');return}const text=selection.text,p=getPaper();if(!text||!p)return;if((selection.mayCrossColumns||selection.needsReview)&&typeof showSelectionReview==='function'){showSelectionReview(readingSelectionFromPdfSelection(selection));return}const previous=p.cards,updated=p.updated;p.cards=[...(Array.isArray(p.cards)?p.cards:[]),{id:makeId(),type:'原文摘录',page:String(readingPage),text,thought:'',...(selection.sourceAnchor?{sourceAnchor:selection.sourceAnchor}:{})}];p.updated=Date.now();if(!persist()){p.cards=previous;p.updated=updated;toast('摘录未保存，请检查浏览器存储');return}showCards();render();setTab('notes');toast('已保存摘录和页码，可填写自己的理解')};
-const showCardsBeforePageLinks=showCards;showCards=function(){showCardsBeforePageLinks();const p=getPaper();if(!p||!Array.isArray(p.cards))return;document.querySelectorAll('#cardList [data-index]').forEach(box=>{const card=p.cards[Number(box.dataset.index)];if(!card?.page)return;const button=document.createElement('button');button.type='button';button.className='page-link';button.textContent=card.sourceAnchor?'定位原文':'查看第 '+card.page+' 页';button.onclick=async()=>{await locatePaperCard(card)};box.append(button)})};
+$('#captureText').onclick=()=>{const selection=getPdfSelection();if(!selection){toast('请先在左侧论文页面选中一段文字');return}const text=selection.text,p=getPaper();if(!text||!p)return;if((selection.mayCrossColumns||selection.needsReview)&&typeof showSelectionReview==='function'){showSelectionReview(readingSelectionFromPdfSelection(selection));return}const previous=p.cards,updated=p.updated;p.cards=[...(Array.isArray(p.cards)?p.cards:[]),{id:makeId(),type:'原文摘录',page:String(selection.page),text,thought:'',...(selection.sourceAnchor?{sourceAnchor:selection.sourceAnchor}:{})}];p.updated=Date.now();if(!persist()){p.cards=previous;p.updated=updated;toast('摘录未保存，请检查浏览器存储');return}showCards();render();setTab('notes');toast('已保存摘录和页码，可填写自己的理解')};
+const showCardsBeforePageLinks=showCards;showCards=function(){showCardsBeforePageLinks();const p=getPaper();if(!p||!Array.isArray(p.cards))return;document.querySelectorAll('#cardList [data-index]').forEach(box=>{const card=p.cards[Number(box.dataset.index)];if(!card?.page)return;const button=document.createElement('button');button.type='button';button.className='page-link';button.textContent=card.sourceAnchor?.version===2?'定位第 '+card.page+'–'+(Number(card.page)+1)+' 页':card.sourceAnchor?'定位原文':'查看第 '+card.page+' 页';button.onclick=async()=>{await locatePaperCard(card)};box.append(button)})};

@@ -53,6 +53,24 @@ class LibraryTests(unittest.TestCase):
         self.assertEqual(restored['readingState'], self.paper['readingState'])
         self.assertEqual(other.pdf_info(restored['id'])[0].read_bytes(), self.pdf)
 
+    def test_adjacent_pages_survive_json_and_zip(self):
+        parts = [{'page': n, 'quote': word, 'rects': [[.12, .2, .26, .04]]}
+                 for n, word in [(1, 'first'), (2, 'second')]]
+        anchor = dict(self.anchor, version=2, quote='first\nsecond', segments=parts)
+        del anchor['rects']
+        self.paper['cards'][0].update(text=anchor['quote'], sourceAnchor=anchor)
+        self.paper['readingState'].update(x=.13, y=.24)
+        self.library.write_raw(json.dumps([self.paper]))
+        raw, archive = self.root / 'pages.json', self.root / 'pages.zip'
+        raw.write_text(json.dumps({'version': 1, 'papers': [self.paper]}), encoding='utf-8')
+        self.library.export_zip(archive)
+        for path in (raw, archive):
+            other = Library(self.root / ('copy-' + path.suffix[1:]))
+            other.import_backup(path)
+            restored = json.loads(other.read_raw())[0]
+            self.assertEqual(restored['cards'][0]['sourceAnchor'], anchor)
+            self.assertEqual(restored['readingState'], self.paper['readingState'])
+
     def test_web_reader_accepts_small_desktop_archive(self):
         self.library.store_stream('paper-1', 'paper.pdf', io.BytesIO(self.pdf), len(self.pdf))
         archive = self.root / 'desktop.zip'; self.library.export_zip(archive)

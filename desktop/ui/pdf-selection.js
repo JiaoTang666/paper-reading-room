@@ -5,6 +5,7 @@ function normalizePdfSelection(text){
 }
 function samePdfSelectionText(a,b){return typeof a==='string'&&typeof b==='string'&&!!a.trim()&&a.replace(/\s+/gu,' ').trim()===b.replace(/\s+/gu,' ').trim()}
 function anchorForReviewedSelection(draft,text){
+ if(draft?.trimmed&&samePdfSelectionText(draft.trimmed.quote,text))return {...draft.trimmed,quote:text};
  const anchor=draft?.sourceAnchor;
  return anchor&&anchor.quote===draft.text&&samePdfSelectionText(draft.text,text)?{...anchor,quote:text}:null;
 }
@@ -24,8 +25,8 @@ function selectionMayCrossColumns(rectangles,pageWidth){
  // Prefer asking for review to silently including text from the other column.
  return gaps.length>0;
 }
-function pdfSelectionAnchor(range,layer,pageRect,text){
- if(!readingDocument||!readingFingerprint||!Number.isInteger(readingPage)||!pageRect.width||!pageRect.height)return null;
+function pdfSelectionAnchor(range,layer,pageRect,text,page){
+ if(!readingDocument||!readingFingerprint||!Number.isInteger(page)||!pageRect.width||!pageRect.height)return null;
  const walker=document.createTreeWalker(layer,NodeFilter.SHOW_TEXT),rects=[];let node;
  try{
   while((node=walker.nextNode())){
@@ -44,12 +45,69 @@ function pdfSelectionAnchor(range,layer,pageRect,text){
    }
   }
  }catch{return null}
- return rects.length?{version:1,pdfSha256:readingFingerprint,page:readingPage,quote:text,rects}:null;
+ return rects.length?{version:1,pdfSha256:readingFingerprint,page,quote:text,rects}:null;
+}
+function pdfAnchorParts(anchor){
+ return anchor.version===1?[anchor]:anchor.segments;
+}
+function validPdfSourceAnchor(anchor,page,text){
+ if(!anchor||!Number.isSafeInteger(page)||page<1||typeof anchor.pdfSha256!=='string'||!/^[0-9a-f]{64}$/.test(anchor.pdfSha256)||
+    anchor.page!==page||typeof anchor.quote!=='string'||!anchor.quote||anchor.quote!==String(text||'').trim())return false;
+ if(anchor.version===2){
+  const a=anchor.segments;
+  if(!Array.isArray(a)||a.length!==2||!a.every((part,i)=>part?.page===page+i&&typeof part.quote==='string'&&part.quote.trim())||
+     !samePdfSelectionText(a.map(p=>p.quote).join('\n'),anchor.quote))return false;
+ }else if(anchor.version!==1)return false;
+ return pdfAnchorParts(anchor).every(part=>Array.isArray(part.rects)&&part.rects.length>0&&part.rects.length<=256&&
+  part.rects.every(r=>Array.isArray(r)&&r.length===4&&r.every(Number.isFinite)&&r[0]>=0&&r[1]>=0&&r[2]>0&&r[3]>0&&r[0]+r[2]<=1.000002&&r[1]+r[3]<=1.000002));
+}
+// Offer an explicit edit only for a complete numeric text run at the page edge.
+function withoutPageNumber(anchor,parts){
+ if(anchor?.version!==2)return null;
+ const segments=anchor.segments.map((s,i)=>{
+  const rect=i?s.rects[0]:s.rects.at(-1),number=parts[i].edge;
+  if(!number||!/^\d{1,6}$/.test(number)||s.rects.length<2||rect[2]>.08||(i?rect[1]>.08:rect[1]<.91))return s;
+  const match=i?s.quote.match(/^(\d+)\s+/):s.quote.match(/\s+(\d+)$/);
+  if(match?.[1]!==number)return s;
+  return {page:s.page,quote:(i?s.quote.slice(match[0].length):s.quote.slice(0,match.index)).trim(),
+    rects:i?s.rects.slice(1):s.rects.slice(0,-1)};
+ });
+ if(segments.every((s,i)=>s===anchor.segments[i]))return null;
+ return {...anchor,segments,quote:segments.map(s=>s.quote).join('\n')};
 }
 function getPdfSelection(){
- const selection=window.getSelection(),layer=document.querySelector('#pdfTextLayer'),page=document.querySelector('#pdfPageCanvas');
- if(!selection||selection.isCollapsed||!selection.rangeCount||!layer||!page||!layer.contains(selection.anchorNode)||!layer.contains(selection.focusNode))return null;
- const text=selection.toString().trim();if(!text)return null;
- const range=selection.getRangeAt(0),rect=range.getBoundingClientRect(),pageRect=page.getBoundingClientRect();
- return {text,rect,pageRect,mayCrossColumns:selectionMayCrossColumns(range.getClientRects(),pageRect.width),needsReview:/[\uFFFD\u0000-\u0008]/u.test(text),sourceAnchor:pdfSelectionAnchor(range,layer,pageRect,text)};
+ const selection=window.getSelection();
+ if(!readingDocument||!selection||selection.isCollapsed||!selection.rangeCount)return null;
+ const range=selection.getRangeAt(0);
+ const layerOf=node=>(node.nodeType===1?node:node.parentElement)?.closest('#pdfFrame .pdf-page .textLayer');
+ const first=layerOf(range.startContainer),last=layerOf(range.endContainer);
+ if(!first||!last)return null;
+ const start=Number(first.parentElement.dataset.page),end=Number(last.parentElement.dataset.page);
+ if(end-start>1){toast('每次最多选择相邻两页，请分段摘录');return null}
+ const parts=[];
+ for(const layer of first===last?[first]:[first,last]){
+  const r=range.cloneRange(),el=layer.parentElement,page=Number(el.dataset.page);
+  if(layer!==first)r.setStart(layer,0);
+  if(layer!==last)r.setEnd(layer,layer.childNodes.length);
+  let text,edge;
+  if(first===last)text=selection.toString().trim();
+  else{
+   const fragment=r.cloneContents();
+   const spans=[...layer.querySelectorAll('span')].filter(s=>s.textContent.trim()&&r.intersectsNode(s));
+   edge=(layer===first?spans.at(-1):spans[0])?.textContent.trim();
+   fragment.querySelectorAll('br').forEach(br=>br.replaceWith('\n'));
+   text=fragment.textContent.trim();
+  }
+  if(!text)continue;
+  const pageRect=el.getBoundingClientRect(),rect=r.getBoundingClientRect();
+  parts.push({text,page,edge,rect,pageRect,anchor:pdfSelectionAnchor(r,layer,pageRect,text,page),
+   columns:selectionMayCrossColumns(r.getClientRects(),pageRect.width)});
+ }
+ if(!parts.length)return null;
+ const {page,rect,pageRect}=parts[0],text=parts.map(p=>p.text).join('\n');
+ const sourceAnchor=parts.length===1?parts[0].anchor:parts.every(p=>p.anchor)?
+  {version:2,page,pdfSha256:readingFingerprint,quote:text,segments:parts.map(({anchor:a})=>({page:a.page,quote:a.quote,rects:a.rects}))}:null;
+ const margin=parts.length>1&&parts.some(p=>p.rect.bottom>p.pageRect.bottom-.08*p.pageRect.height||p.rect.top<p.pageRect.top+.08*p.pageRect.height);
+ return {page,text,rect,pageRect,sourceAnchor,trimmed:withoutPageNumber(sourceAnchor,parts),mayCrossColumns:parts.some(p=>p.columns),crossPage:parts.length>1,
+  needsReview:margin||/[\uFFFD\u0000-\u0008]/u.test(text)};
 }

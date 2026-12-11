@@ -17,8 +17,6 @@ function savePageBookmarks(p,items){
  if(!persist()){p.bookmarks=before;p.updated=updated;toast('书签保存失败，请检查浏览器存储');return false}
  render();return true;
 }
-const renderPageBeforeBookmarks=renderPdfPage;
-renderPdfPage=async function(page){const doc=readingDocument;const result=await renderPageBeforeBookmarks(page);if(doc===readingDocument)renderPdfBookmarks();return result};
 const displayPdfBeforeBookmarks=displayPdf;
 displayPdf=async function(file,id,stored){const load=++bookmarkLoad;bookmarkLoading=true;renderPdfBookmarks();try{return await displayPdfBeforeBookmarks(file,id,stored)}finally{if(load===bookmarkLoad){bookmarkLoading=false;renderPdfBookmarks()}}};
 const openReaderBeforeBookmarks=$('#openReader').onclick;
@@ -41,6 +39,6 @@ $('#bookmarkList').addEventListener('input',event=>{
 });
 $('#bookmarkList').onclick=event=>{
  const p=getPaper();if(!p)return;const jump=event.target.closest('[data-bookmark-jump]'),remove=event.target.closest('[data-bookmark-delete]');
- if(jump){const bookmark=validPageBookmarks(p).find(x=>x.id===jump.dataset.bookmarkJump);if(!bookmark)return;if(!readingDocument||bookmarkLoading||pdfOwner!==p.id){toast('请先打开这篇论文的 PDF');return}if(bookmark.page>readingDocument.numPages){toast('当前 PDF 没有第 '+bookmark.page+' 页，请检查是否关联了原文件');return}renderPdfPage(bookmark.page);return}
+ if(jump){const bookmark=validPageBookmarks(p).find(x=>x.id===jump.dataset.bookmarkJump);if(!bookmark)return;if(!readingDocument||bookmarkLoading||pdfOwner!==p.id){toast('请先打开这篇论文的 PDF');return}if(bookmark.page>readingDocument.numPages){toast('当前 PDF 没有第 '+bookmark.page+' 页，请检查是否关联了原文件');return}window.readerNav?.picked();renderPdfPage(bookmark.page);return}
  if(remove){const bookmark=validPageBookmarks(p).find(x=>x.id===remove.dataset.bookmarkDelete);if(!bookmark||!confirm('删除第 '+bookmark.page+' 页的书签及备注？'))return;if(savePageBookmarks(p,p.bookmarks.filter(x=>!x||x.id!==bookmark.id)))renderPdfBookmarks()}
 };

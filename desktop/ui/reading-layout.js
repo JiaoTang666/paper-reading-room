@@ -1,7 +1,7 @@
 'use strict';
 // Layout is a browser preference; paper records and PDFs are unchanged.
 const readingLayoutKey='paper-reading-layout-v1';
-let readingLayout=window.paperAppearance?.getLayout()||'all',layoutRevision=0;
+let readingLayout=window.paperAppearance?.getLayout()||'all';
 // Keep quick captures near the top while allowing longer structured notes to expand on demand.
 const notesPane=document.querySelector('[data-pane="notes"]'),cardsHeading=notesPane?.querySelector('.cards-head');
 let structuredNotes=null;
@@ -12,16 +12,12 @@ if(notesPane&&cardsHeading){
 }
 function applyReadingLayout(layout,savePreference=true){
  if(!['all','notes','paper'].includes(layout))return;
- const workspace=$('#workspace'),frame=$('#pdfFrame'),oldHeight=Math.max(1,frame.scrollHeight-frame.clientHeight),position=frame.scrollTop/oldHeight;
+ const workspace=$('#workspace');
  readingLayout=layout;workspace.dataset.readingLayout=layout;
  document.querySelectorAll('button[data-reading-layout]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.readingLayout===layout)));
  if(savePreference)window.paperAppearance?.saveLayout(layout);
- const revision=++layoutRevision,doc=readingDocument,page=readingPage;
- if(doc&&workspace.classList.contains('reading-mode'))requestAnimationFrame(async()=>{
-  if(revision!==layoutRevision||doc!==readingDocument)return;
-  await renderPdfPage(page);
-  if(revision===layoutRevision&&doc===readingDocument)frame.scrollTop=position*Math.max(0,frame.scrollHeight-frame.clientHeight);
- });
+ requestAnimationFrame(()=>pdfFlow.resize());
+
 }
 document.querySelectorAll('button[data-reading-layout]').forEach(button=>button.addEventListener('click',()=>applyReadingLayout(button.dataset.readingLayout)));
 window.addEventListener('paper-appearance-change',()=>applyReadingLayout(window.paperAppearance.getLayout(),false));

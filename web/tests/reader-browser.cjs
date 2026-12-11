@@ -1,0 +1,64 @@
+'use strict';
+// Optional browser regression: node web/tests/reader-browser.cjs (playwright-core + Edge).
+// A generated document exercises navigation without reading files from the user's library.
+const assert=require('node:assert/strict'),path=require('node:path');
+const {chromium}=require('playwright-core');
+const root=path.resolve(__dirname,'../..');
+function fixture(count){
+ const objects=[
+  '<< /Type /Catalog /Pages 2 0 R >>',
+  '<< /Type /Pages /Count '+count+' /Kids ['+Array.from({length:count},(_,i)=>(4+i*2)+' 0 R').join(' ')+'] >>',
+  '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>'
+ ];
+ for(let i=1;i<=count;i++){
+  const text='BT /F1 18 Tf 60 720 Td ('+i+' Methods) Tj 0 -32 Td (First needle and next needle.) Tj 0 -610 Td (Last sentence continues) Tj ET';
+  objects.push('<< /Type /Page /Parent 2 0 R /MediaBox [0 0 600 800] /Resources << /Font << /F1 3 0 R >> >> /Contents '+(objects.length+2)+' 0 R >>',
+   '<< /Length '+text.length+' >>\nstream\n'+text+'\nendstream');
+ }
+ let body='%PDF-1.4\n',xref='xref\n0 '+(objects.length+1)+'\n0000000000 65535 f \n';
+ objects.forEach((s,i)=>{xref+=String(body.length).padStart(10,'0')+' 00000 n \n';body+=(i+1)+' 0 obj\n'+s+'\nendobj\n'});
+ return Buffer.from(body+xref+'trailer\n<< /Root 1 0 R /Size '+(objects.length+1)+' >>\nstartxref\n'+body.length+'\n%%EOF');
+}
+async function run(){
+ const browser=await chromium.launch({channel:'msedge',headless:true});
+ try{
+  const page=await browser.newPage({viewport:{width:2200,height:1000}}),errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  page.setDefaultTimeout(10000);
+  await page.route('**/*',route=>{
+   const u=new URL(route.request().url());
+   if(u.origin!=='http://localhost'||!/^\/(?:[a-z0-9_./-]+\.(js|css|html))?$/i.test(u.pathname))return route.abort();
+   return route.fulfill({path:path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1))});
+  });
+  await page.goto('http://localhost/');
+  await page.locator('#newPdfFile').setInputFiles({name:'reader-test.pdf',mimeType:'application/pdf',buffer:fixture(30)});
+  await page.waitForSelector('[data-page="2"][data-ready="true"]',{state:'attached'});
+  await page.click('#flowNav');await page.click('.flow-row [title="12 Methods"]');
+  await page.waitForFunction(()=>readingPage===12&&pdfFlow.record(12).el.dataset.ready==='true');
+  assert(await page.locator('#pdfFrame canvas').count()<=6);
+  await page.click('#flowBack');await page.waitForFunction(()=>readingPage===1);
+  await page.keyboard.press('Control+f');await page.fill('#pdfSearchInput','needle');await page.keyboard.press('Enter');
+  await page.waitForSelector('.paper-hit.chosen');
+  assert.equal(await page.evaluate(()=>paperFind.count),60);
+  await page.keyboard.press('Enter');await page.waitForFunction(()=>document.querySelector('#flowCount').textContent==='2 / 60');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(()=>pdfFlow.record(2).el.dataset.ready==='true');
+  await page.evaluate(()=>{document.querySelector('#pdfFrame').scrollTop=pdfFlow.record(2).el.offsetTop-400});
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+  const bounds=await page.evaluate(()=>{
+   const start=pdfFlow.record(1).divs.filter(x=>x.isConnected).at(-1).getBoundingClientRect();
+   const end=pdfFlow.record(2).divs.find(x=>x.isConnected).getBoundingClientRect();
+   return [start.left+3,start.top+start.height/2,end.right-3,end.top+end.height/2];
+  });
+  await page.mouse.move(bounds[0],bounds[1]);await page.mouse.down();
+  await page.mouse.move(bounds[2],bounds[3],{steps:12});await page.mouse.up();
+  await page.click('[data-selection-action="excerpt"]');
+  if(await page.locator('.selection-review-dialog').isVisible())await page.click('[data-review-excerpt]');
+  assert.equal(await page.evaluate(()=>getPaper().cards[0].sourceAnchor.version),2);
+  await page.click('#cardList .page-link');
+  await page.waitForFunction(()=>[1,2].every(n=>pdfFlow.record(n).el.querySelector('.pdf-source-highlight')));
+  await page.click('#closeReader');
+  assert.deepEqual(errors,[]);console.log('Passed browser navigation, search, cross-page selection and return to source.');
+ }finally{await browser.close()}
+}
+run().catch(e=>{console.error(e);process.exitCode=1});
