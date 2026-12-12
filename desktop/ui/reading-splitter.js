@@ -13,7 +13,7 @@ if(typeof document!=='undefined'){
 (()=>{
  const workspace=document.querySelector('#workspace'),frame=document.querySelector('#pdfFrame');
  const appearance=window.paperAppearance;
- const defs={all:{panels:['#reader','#aiDialog','.detail'],minimums:[360,260,300]},notes:{panels:['#reader','.detail'],minimums:[360,300]}};
+ const defs={all:{panels:['#reader','#aiDialog','.detail'],minimums:[360,260,300]},notes:{panels:['#reader','.wb-active-panel'],minimums:[360,300]}};
  function loadWidths(){try{const value=JSON.parse(appearance.getWidths()||'{}');return value&&typeof value==='object'?value:{}}catch{return {}}}
  let saved=loadWidths();
  const handles=[document.createElement('div'),document.createElement('div')];let drag=null,frameRequest=0;
@@ -38,6 +38,7 @@ if(typeof document!=='undefined'){
  const onLayout=applyReadingLayout;applyReadingLayout=function(layout,savePreference=true){onLayout(layout,savePreference);requestAnimationFrame(position)};
  const onOpen=$('#openReader').onclick;$('#openReader').onclick=async function(){const result=await onOpen.apply(this,arguments);requestAnimationFrame(position);return result};
  window.addEventListener('paper-appearance-change',()=>{saved=loadWidths();for(const layout of Object.keys(defs)){workspace.style.removeProperty('--reading-'+layout+'-columns');if(ReadingSplitter.valid(saved[layout],defs[layout].panels.length))apply(layout,saved[layout],false)}requestAnimationFrame(position)});
- new ResizeObserver(position).observe(workspace);window.addEventListener('resize',position);position();
+ const panels=new ResizeObserver(position);panels.observe(workspace);
+ for(const el of workspace.querySelectorAll('.detail,#aiDialog'))panels.observe(el);window.addEventListener('resize',position);position();
 })();
 }

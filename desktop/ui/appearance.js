@@ -1,7 +1,7 @@
 'use strict';
 const PaperAppearance=(()=>{
  const names={study:'温润书房',minimal:'现代极简',creative:'柔和创意'};
- const defaults={study:'all',minimal:'notes',creative:'all'};
+ const defaults={study:'notes',minimal:'notes',creative:'notes'};
  const valid=value=>Object.prototype.hasOwnProperty.call(names,value);
  const layoutKey=style=>'paper-reading-layout-v2:'+style;
  const widthsKey=style=>'paper-reading-widths-v2:'+style;

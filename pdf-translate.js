@@ -19,7 +19,7 @@ $('#pdfTranslateRun').onclick=async()=>{
  if(engine==='api'&&(!aiConfig||aiConfig.direct)){$('#pdfTranslateStatus').textContent='请先启动本机助手，再点击上方“连接本机助手”。';return}
  if(!['api','google'].includes(engine)){$('#pdfTranslateStatus').textContent='请选择翻译引擎。';return}
  if(engine==='api'&&!aiConfig.capabilities?.pdf_api){$('#pdfTranslateStatus').textContent='当前本机助手版本不支持大模型 PDF 翻译。请下载新版并重启助手，再重新连接。';return}
- const current=aiTabConfig||aiConfig;if(engine==='api'&&(!current?.model||(!aiTabConfig&&!current.configured))){$('#aiSettings').open=true;$('#pdfTranslateStatus').textContent='请先在 API 设置中配置服务商、模型和密钥。';return}
+ const current=aiTabConfig||aiConfig;if(engine==='api'&&(!current?.model||(!aiTabConfig&&!current.configured))){window.paperWorkbench?.openSettings('models');$('#pdfTranslateStatus').textContent='请先在 API 设置中配置服务商、模型和密钥。';return}
  let pages=scope==='current'?String(readingPage):scope==='range'?$('#pdfTranslatePages').value.replace(/\s+/g,''):'';
  if(scope==='range'){
   if(!/^[1-9]\d*(?:-[1-9]\d*)?(?:,[1-9]\d*(?:-[1-9]\d*)?)*$/.test(pages)||pages.length>200){$('#pdfTranslateStatus').textContent='请输入有效页码，例如 1-3,5。';return}

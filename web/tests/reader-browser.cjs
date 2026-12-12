@@ -33,6 +33,11 @@ async function run(){
   await page.goto('http://localhost/');
   await page.locator('#newPdfFile').setInputFiles({name:'reader-test.pdf',mimeType:'application/pdf',buffer:fixture(30)});
   await page.waitForSelector('[data-page="2"][data-ready="true"]',{state:'attached'});
+  assert(await page.locator('#workbenchNotes').isVisible());
+  assert(!(await page.locator('#aiDialog').isVisible()));
+  await page.getByRole('button',{name:'翻译',exact:true}).first().click();
+  assert(await page.locator('#aiDialog').isVisible());
+  await page.getByRole('button',{name:'笔记',exact:true}).first().click();
   await page.click('#flowNav');await page.click('.flow-row [title="12 Methods"]');
   await page.waitForFunction(()=>readingPage===12&&pdfFlow.record(12).el.dataset.ready==='true');
   assert(await page.locator('#pdfFrame canvas').count()<=6);
@@ -58,6 +63,9 @@ async function run(){
   await page.click('#cardList .page-link');
   await page.waitForFunction(()=>[1,2].every(n=>pdfFlow.record(n).el.querySelector('.pdf-source-highlight')));
   await page.click('#closeReader');
+  await page.reload();
+  await page.click('.wb-resume button');
+  await page.waitForFunction(()=>readingDocument?.numPages===30&&getPaper().lastReadAt);
   assert.deepEqual(errors,[]);console.log('Passed browser navigation, search, cross-page selection and return to source.');
  }finally{await browser.close()}
 }

@@ -35,8 +35,11 @@ displayPdf=async function(file,id,stored){
   if(stale()){await doc.destroy();return}
   const resume=window.prepareReadingSession(id,fingerprint,doc.numPages);
   readingDocument=doc;readingFingerprint=fingerprint;
-  await pdfFlow.init(doc,resume);
-  if(!stale())window.finishReadingSession(id,doc,resume);
+  const ready=await pdfFlow.init(doc,resume);
+  if(!stale()){
+   window.finishReadingSession(id,doc,resume);
+   if(ready)window.paperWorkbench?.readOpened(id);
+  }
  }catch(e){
   if(stale())return;
   window.cancelReadingSession();releaseReadingDocument();

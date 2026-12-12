@@ -2,10 +2,14 @@
 let aiOwner=null,aiPage=null,aiConfig=null,aiTabConfig=null,aiBusy=false,aiController=null,aiRun=0,aiResultSource='',aiResultPage=null,aiResultOwner=null,selectedPdfText='',aiSourceAnchor=null,aiResultAnchor=null;
 function selectedText(){return getPdfSelection()?.text||''}
 function refreshTranslationComparison(){if(typeof updateTranslationComparison==='function')updateTranslationComparison()}
-function showAiDestination(){const c=aiTabConfig?{configured:true,destination:aiTabConfig.base,model:aiTabConfig.model,mode:aiTabConfig.mode}:aiConfig;const via=aiConfig?.direct?'浏览器直连':aiConfig?.bridge?'本机助手转发':'本机服务转发';$('#aiStatus').textContent=c?.configured?'发送至：'+c.destination+' · 模型：'+c.model+' · '+via+'。确认原文后点击翻译。':(c?.error||'请先配置 API。')+' 展开“API 设置”配置。'}
+function showAiDestination(){const c=aiTabConfig?{configured:true,destination:aiTabConfig.base,model:aiTabConfig.model,mode:aiTabConfig.mode}:aiConfig;const via=aiConfig?.direct?'浏览器直连':aiConfig?.bridge?'本机助手转发':'本机服务转发';$('#aiStatus').textContent=c?.configured?'发送至：'+c.destination+' · 模型：'+c.model+' · '+via+'。确认原文后点击翻译。':(c?.error||'请先配置 API。')+' 通过“模型设置”配置。'}
 async function openAiPanel(){
  if(aiOwner!==selected){if(aiController)aiController.abort();aiRun++;aiOwner=selected;aiPage=null;aiResultOwner=null;aiSourceAnchor=null;aiResultAnchor=null;$('#aiSource').value='';$('#aiResult').value='';refreshTranslationComparison()}
- $('#aiDialog').classList.remove('hidden');$('#aiStatus').textContent='正在准备翻译服务…';
+ $('#aiDialog').classList.remove('hidden');
+ await prepareAiService();
+}
+async function prepareAiService(){
+ $('#aiStatus').textContent='正在准备翻译服务…';
  if(window.location.origin!=='http://127.0.0.1:18765'){$('#aiConnectLocal').hidden=false;if(!aiConfig?.bridge)aiConfig={direct:true,configured:false,error:'浏览器直连：请配置 API'};showAiDestination();return}$('#aiConnectLocal').hidden=true;
  try{const response=await fetch('/api/config',{cache:'no-store'});if(!response.ok)throw Error();const c=await response.json();if(typeof c.token!=='string'||typeof c.configured!=='boolean')throw Error();aiConfig=c;showAiDestination()}
  catch{aiConfig=null;$('#aiStatus').textContent='请运行本机版才能使用 AI；可从下方下载本机版。'}
@@ -61,7 +65,7 @@ async function requestDirect(config,text,task,signal){
 }
 
 document.querySelectorAll('[data-ai-task]').forEach(button=>button.onclick=async()=>{
- if(aiBusy)return;const text=$('#aiSource').value.trim(),openSource=button.dataset.aiTask==='pdfmath_google';if(!text){toast('请先选取或粘贴文字');return}if(text.length>(openSource?5000:8000)){toast('文字过长，请分段翻译');return}if(!openSource&&(!aiConfig||(!aiTabConfig&&!aiConfig.configured))){$('#aiSettings').open=true;toast('请先配置 API');return}
+ if(aiBusy)return;const text=$('#aiSource').value.trim(),openSource=button.dataset.aiTask==='pdfmath_google';if(!text){toast('请先选取或粘贴文字');return}if(text.length>(openSource?5000:8000)){toast('文字过长，请分段翻译');return}if(!openSource&&(!aiConfig||(!aiTabConfig&&!aiConfig.configured))){window.paperWorkbench?.openSettings('models');toast('请先配置 API');return}
  const run=++aiRun,owner=selected,page=aiPage,sourceAnchor=aiSourceAnchor;aiBusy=true;document.querySelectorAll('[data-ai-task]').forEach(b=>b.disabled=true);$('#aiSource').disabled=true;$('#aiStop').hidden=false;$('#aiStatus').textContent=openSource?'正在使用 PDFMathTranslate 组件连接 Google 翻译…':'正在请求模型…';$('#aiResult').value='';aiResultOwner=null;aiResultAnchor=null;refreshTranslationComparison();aiController=new AbortController();
  try{let result;const service=openSource?await googleService(aiController.signal):aiConfig;if(service.direct){result=await requestDirect(aiTabConfig,text,button.dataset.aiTask,aiController.signal)}else{const response=await fetch(service.bridge?'http://127.0.0.1:18765/api/assist':'/api/assist',{method:'POST',mode:'cors',targetAddressSpace:service.bridge?'loopback':undefined,credentials:'omit',redirect:'error',headers:{'Content-Type':'application/json','X-Paper-Token':service.token},body:JSON.stringify({task:button.dataset.aiTask,text,...(!openSource&&aiTabConfig?{api:aiTabConfig}:{})}),signal:aiController.signal});const data=await response.json();if(!response.ok)throw Error(data.error||'调用失败');result=data.text}if(run!==aiRun||owner!==selected)return;$('#aiResult').value=result;aiResultSource=text;aiResultPage=page;aiResultAnchor=sourceAnchor&&sourceAnchor.quote===text?sourceAnchor:null;aiResultOwner=owner;$('#aiStatus').textContent='已生成；请对照原文核查。'}catch(e){if(run===aiRun)$('#aiStatus').textContent=e.name==='AbortError'?'已停止等待；服务商可能仍会完成请求并计费。':e instanceof TypeError&&aiConfig?.bridge?'本机助手连接中断，请确认助手运行并重新连接。':'调用未完成：'+(e.message||'请检查网络')}finally{aiBusy=false;aiController=null;$('#aiSource').disabled=false;$('#aiStop').hidden=true;document.querySelectorAll('[data-ai-task]').forEach(b=>b.disabled=false);refreshTranslationComparison()}
 });
