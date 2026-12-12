@@ -25,6 +25,7 @@
 
  // Library header, continue card and a compact empty state.
  const topbar=$('.topbar'),actions=$('.top-actions');
+ const paperIcon=symbol('note');
  const brand=$('.brand');topbar.prepend(brand);
  const importPdf=$('#newPdfButton'),addEntry=$('#newBtn');
  importPdf.className='primary';importPdf.lastChild.nodeValue='导入 PDF';
@@ -44,6 +45,7 @@
  const resumeHeading=resume.querySelector('h1'),resumeMeta=resume.querySelector('p');
  let latest=null,shelf=null;
  const resumeAction=control('继续阅读',()=>{if(latest)void startPaper(latest.id)},'primary');
+ resumeAction.innerHTML='<span>继续阅读</span><span aria-hidden="true">→</span>';
  resume.append(resumeAction);workspace.before(resume);
  const empty=document.createElement('section');empty.className='wb-empty';empty.hidden=true;
  empty.innerHTML=symbol('book')+'<h1>你的书架还是空的</h1>';
@@ -118,20 +120,50 @@
    const page=Number(latest.readingState?.page||latest.pdfPage);
    resumeHeading.textContent=latest.title||latest.pdfName||'未命名论文';
    const pdfReady=latest.pdfStored;
-   resumeMeta.textContent=(page>0?'第 '+page+' 页':'')+(pdfReady?'':(page>0?' · ':'')+'需要重新关联 PDF');
-   resumeAction.textContent=pdfReady?'继续阅读':'重新关联 PDF';
+   const resumeDetails=[];
+   if(latest.venue)resumeDetails.push(latest.venue);
+   if(page>0)resumeDetails.push('第 '+page+' 页');
+   if(!pdfReady)resumeDetails.push('需要重新关联 PDF');
+   resumeMeta.textContent=resumeDetails.join(' · ');
+   resumeMeta.hidden=!resumeDetails.length;
+   resumeAction.firstElementChild.textContent=pdfReady?'继续阅读':'重新关联 PDF';
   }
+  const byId=new Map(papers.map(paper=>[paper.id,paper]));
   for(const row of list.querySelectorAll('.paper[data-id]')){
    const heading=row.querySelector('h3');
    if(!heading||row.querySelector('[data-paper-open]'))continue;
-   const link=control(heading.textContent,null,'wb-paper-title');link.dataset.paperOpen='';
-   heading.replaceChildren(link);row.removeAttribute('role');row.removeAttribute('tabindex');
-   const menu=document.createElement('details');menu.className='wb-paper-menu';
-   const summary=document.createElement('summary');summary.textContent='⋯';summary.setAttribute('aria-label','论文操作');
-   const choices=document.createElement('div');
-   const info=control('论文信息',null,'wb-item-action');info.dataset.paperInfo='';
-   const notes=control('阅读笔记',null,'wb-item-action');notes.dataset.paperNotes='';
-   choices.append(info,notes);menu.append(summary,choices);row.querySelector('.paper-top').append(menu);
+   const paper=byId.get(row.dataset.id);
+   if(!paper)continue;
+   const title=heading.textContent;
+   const link=control(title,null,'wb-paper-title');link.dataset.paperOpen='';
+   heading.replaceChildren(link);
+   row.removeAttribute('role');row.removeAttribute('tabindex');
+   const icon=document.createElement('span');icon.className='wb-paper-icon';icon.innerHTML=paperIcon;
+   const content=document.createElement('div');content.className='wb-paper-content';
+   const metadata=document.createElement('div');metadata.className='wb-paper-meta';
+   if(paper.authors||paper.venue){
+    const summary=document.createElement('span');summary.className='wb-metadata-text';
+    summary.textContent=[paper.authors,paper.venue].filter(Boolean).join(' · ');
+    metadata.append(summary);
+   }
+   for(const tag of row.querySelectorAll('.tag'))metadata.append(tag);
+   const rating=Number(paper.rating);
+   if(Number.isInteger(rating)&&rating>=1&&rating<=5){
+    const score=document.createElement('span');score.className='wb-paper-rating';
+    score.textContent='★ '+rating+'/5';score.title='个人评分';metadata.append(score);
+   }
+   content.append(heading,metadata);
+   const trailing=document.createElement('div');trailing.className='wb-paper-trailing';
+   const status=row.querySelector('.status');
+   status.classList.add('wb-reading-status');status.dataset.state=paper.status||'待读';
+   const star=row.querySelector('.paper-star');
+   if(star?.textContent.trim())star.setAttribute('aria-label','已收藏');
+   else if(star)star.hidden=true;
+   const menu=control('⋯',null,'wb-paper-menu');
+   menu.setAttribute('aria-label','论文操作');menu.setAttribute('aria-expanded','false');
+   menu.setAttribute('aria-controls','wbPaperActions');menu.dataset.paperMenu='';
+   trailing.append(status,star,menu);
+   row.replaceChildren(icon,content,trailing,...(row.querySelector('.search-match')?[row.querySelector('.search-match')]:[]));
    const snippet=row.querySelector('.search-match');
    if(snippet){
     const hit=control('',null,'search-match');hit.dataset.paperHit='';
@@ -139,13 +171,26 @@
    }
   }
  }
+ const paperActions=document.createElement('div');paperActions.id='wbPaperActions';
+ paperActions.className='wb-paper-actions';paperActions.hidden=true;
+ paperActions.setAttribute('role','group');paperActions.setAttribute('aria-label','论文操作');
+ let menuAnchor=null;
+ function closePaperActions(restoreFocus=false){
+  if(!menuAnchor)return;
+  const anchor=menuAnchor;menuAnchor=null;
+  anchor.setAttribute('aria-expanded','false');paperActions.hidden=true;
+  if(restoreFocus&&anchor.isConnected)anchor.focus({preventScroll:true});
+ }
  const renderBefore=render;
- render=function(){const y=list.scrollTop;renderBefore();renderHome();list.scrollTop=y};
+ render=function(){
+  const y=list.scrollTop;closePaperActions();
+  renderBefore();renderHome();list.scrollTop=y;
+ };
  list.onclick=async event=>{
   const row=event.target.closest('.paper[data-id]');if(!row)return;
   const id=row.dataset.id,paper=papers.find(p=>p.id===id);
-  if(event.target.closest('[data-paper-info]')){row.querySelector('details').open=false;openDetails(id,'info');return}
-  if(event.target.closest('[data-paper-notes]')){row.querySelector('details').open=false;openDetails(id,'notes');return}
+  const menu=event.target.closest('[data-paper-menu]');
+  if(menu){showPaperActions(menu,id);return}
   if(event.target.closest('[data-paper-hit]')){
    const query=$('#search').value.trim().toLowerCase();
    const hit=paper&&paperSearchMatch(paper,query);
@@ -166,14 +211,44 @@
  for(const type of ['click','keydown'])$('#highlightsList').addEventListener(type,event=>{
   if(event.target.closest('[data-open]')&&(type==='click'||event.key==='Enter'||event.key===' '))showInspector('notes');
  });
+ function showPaperActions(anchor,id){
+  const wasOpen=menuAnchor===anchor;closePaperActions();
+  if(wasOpen)return;
+  menuAnchor=anchor;
+  const detailActions=[
+   ['论文信息','info','note'],
+   ['阅读笔记','notes','book']
+  ];
+  paperActions.replaceChildren(...detailActions.map(([text,tab,icon])=>{
+   const item=control(text,()=>{closePaperActions(true);openDetails(id,tab)},'wb-item-action');
+   item.insertAdjacentHTML('afterbegin',symbol(icon));
+   return item;
+  }));
+  paperActions.hidden=false;anchor.setAttribute('aria-expanded','true');
+  const rect=anchor.getBoundingClientRect(),popup=paperActions.getBoundingClientRect();
+  const fitsBelow=rect.bottom+popup.height+12<=innerHeight;
+  paperActions.style.left=Math.max(8,Math.min(innerWidth-popup.width-8,rect.right-popup.width))+'px';
+  paperActions.style.top=Math.max(8,fitsBelow?rect.bottom+5:rect.top-popup.height-5)+'px';
+  paperActions.firstElementChild.focus({preventScroll:true});
+ }
+ document.body.append(paperActions);
  document.addEventListener('pointerdown',event=>{
-  for(const menu of list.querySelectorAll('.wb-paper-menu[open]'))if(!menu.contains(event.target))menu.open=false;
+  if(menuAnchor&&!paperActions.contains(event.target)&&!menuAnchor.contains(event.target))closePaperActions();
+ });
+ document.addEventListener('focusin',event=>{
+  if(menuAnchor&&!paperActions.contains(event.target)&&event.target!==menuAnchor)closePaperActions();
  });
  document.addEventListener('keydown',event=>{
-  if(event.key!=='Escape')return;
-  const menu=event.target.closest('.wb-paper-menu[open]');
-  if(menu){menu.open=false;menu.querySelector('summary').focus();event.preventDefault()}
+  if(!menuAnchor)return;
+  if(event.key==='Escape'){closePaperActions(true);event.preventDefault()}
+  if(event.key==='ArrowDown'||event.key==='ArrowUp'){
+   const options=[...paperActions.querySelectorAll('button')],index=options.indexOf(document.activeElement);
+   const step=event.key==='ArrowDown'?1:-1;
+   options[(index+options.length+step)%options.length]?.focus({preventScroll:true});event.preventDefault();
+  }
  });
+ window.addEventListener('resize',()=>closePaperActions());
+ window.addEventListener('scroll',()=>closePaperActions(),true);
 
  // Panels use the same nodes in every layout, so their values and selection survive a tab change.
  const deskActions=document.createElement('div');deskActions.className='wb-reader-actions';
@@ -254,6 +329,7 @@
  reader.querySelector('.appearance-control')?.remove();
  const api=$('#aiSettings'),local=$('#localModelChoice').closest('details'),storage=$('.storage-disclosure');
  api.querySelector('summary').textContent='模型 API';
+ local.querySelector('summary').textContent='本地小模型';
  const notice=$('.ai-notice-disclosure');
  const backupLayout=storage.querySelector('.sidefooter');backupLayout.querySelector('.side-note').hidden=true;
  storage.open=false;
@@ -280,6 +356,19 @@
  const modelShortcut=control('模型设置',()=>openSettings('models'),'wb-header-button');
  const aiHeader=translation.querySelector('.dialog-head');
  aiHeader.append(modelShortcut);
+ aiHeader.querySelector('p')?.remove();
+ const aiBody=translation.querySelector('.ai-body');
+ const wholePdf=$('#pdfTranslateEngine').closest('details');
+ wholePdf.querySelector('summary').textContent='整篇或指定页翻译';
+ aiBody.append(wholePdf);
+ translation.querySelector('[data-ai-task="translate"]').textContent='模型翻译';
+ translation.querySelector('[data-ai-task="explain"]').textContent='解读';
+ setFieldLabel('#aiSource','原文');
+ setFieldLabel('#aiResult','译文 / 解读');
+ function setFieldLabel(selector,text){
+  const title=$(selector).closest('label')?.querySelector('span');
+  if(title)title.textContent=text;
+ }
  const research=dialog('workbenchResearch','研究工具');
  const researchButtons=$('.research-buttons');
  research.content.append(researchButtons);
@@ -292,9 +381,13 @@
 
  const back=$('#closeReader');back.innerHTML=symbol('back')+'<span>书架</span>';
  back.title='返回书架';back.setAttribute('aria-label','返回书架');back.onclick=returnToShelf;
- reader.querySelector('.reader-head').prepend(back);
+ const readerHeader=reader.querySelector('.reader-head');
+ readerHeader.id='wbReadingHeader';
+ readerHeader.prepend(back);
  deskActions.append(panelPicker);
- reader.querySelector('.reader-head').append(deskActions);
+ readerHeader.append(deskActions);
+ workspace.before(readerHeader);
+ $('.detail .tabs [data-tab="notes"]').textContent='笔记';
  const existingOpen=$('#openReader').onclick;
  let openingReader=false;
  $('#openReader').onclick=async function(){

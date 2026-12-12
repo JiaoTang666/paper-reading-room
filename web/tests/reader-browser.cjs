@@ -66,6 +66,12 @@ async function run(){
   await page.reload();
   await page.click('.wb-resume button');
   await page.waitForFunction(()=>readingDocument?.numPages===30&&getPaper().lastReadAt);
+  await page.setViewportSize({width:390,height:844});
+  await page.getByRole('button',{name:'笔记',exact:true}).first().click();
+  await page.getByRole('button',{name:'切换到翻译',exact:true}).click();
+  assert(await page.locator('#aiDialog').isVisible());
+  await page.keyboard.press('Escape');
+  assert(!(await page.locator('#aiDialog').isVisible()));
   assert.deepEqual(errors,[]);console.log('Passed browser navigation, search, cross-page selection and return to source.');
  }finally{await browser.close()}
 }

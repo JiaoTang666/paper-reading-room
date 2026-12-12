@@ -2,7 +2,7 @@
 let aiOwner=null,aiPage=null,aiConfig=null,aiTabConfig=null,aiBusy=false,aiController=null,aiRun=0,aiResultSource='',aiResultPage=null,aiResultOwner=null,selectedPdfText='',aiSourceAnchor=null,aiResultAnchor=null;
 function selectedText(){return getPdfSelection()?.text||''}
 function refreshTranslationComparison(){if(typeof updateTranslationComparison==='function')updateTranslationComparison()}
-function showAiDestination(){const c=aiTabConfig?{configured:true,destination:aiTabConfig.base,model:aiTabConfig.model,mode:aiTabConfig.mode}:aiConfig;const via=aiConfig?.direct?'浏览器直连':aiConfig?.bridge?'本机助手转发':'本机服务转发';$('#aiStatus').textContent=c?.configured?'发送至：'+c.destination+' · 模型：'+c.model+' · '+via+'。确认原文后点击翻译。':(c?.error||'请先配置 API。')+' 通过“模型设置”配置。'}
+function showAiDestination(){const c=aiTabConfig?{configured:true,destination:aiTabConfig.base,model:aiTabConfig.model,mode:aiTabConfig.mode}:aiConfig;const via=aiConfig?.direct?'浏览器直连':aiConfig?.bridge?'本机助手转发':'本机服务转发';$('#aiStatus').textContent=c?.configured?'发送至：'+c.destination+' · 模型：'+c.model+' · '+via+'。确认原文后点击翻译。':(!c||c.direct?'点击「模型设置」配置翻译服务。':(c.error||'请先配置 API。'))}
 async function openAiPanel(){
  if(aiOwner!==selected){if(aiController)aiController.abort();aiRun++;aiOwner=selected;aiPage=null;aiResultOwner=null;aiSourceAnchor=null;aiResultAnchor=null;$('#aiSource').value='';$('#aiResult').value='';refreshTranslationComparison()}
  $('#aiDialog').classList.remove('hidden');
