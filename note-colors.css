@@ -1,6 +1,17 @@
 .note-color-wrap{position:relative;min-width:0}
 .note-color-wrap textarea{position:relative;z-index:1;display:block}
-.note-color-wrap.has-colors textarea{background:transparent;color:transparent;-webkit-text-fill-color:transparent;caret-color:#304c3c}
+/* The mirror draws the text whenever the note contains color ranges. */
+.note-color-wrap.has-colors > textarea {
+  background: transparent !important;
+  color: transparent !important;
+  -webkit-text-fill-color: transparent;
+  caret-color: var(--wb-ink, #304c3c);
+}
+.note-color-wrap.has-colors > .note-color-mirror {
+  color: var(--wb-ink, #304c3c);
+  background: var(--wb-paper, #fff);
+}
+.highlight-field .note-color-wrap.has-colors > .note-color-mirror {background: #faf8f1;}
 .note-color-wrap textarea::placeholder{-webkit-text-fill-color:#b3c0b5}
 .note-color-mirror{position:absolute;z-index:0;box-sizing:border-box;overflow:hidden;pointer-events:none;white-space:pre-wrap;overflow-wrap:break-word;word-break:normal;tab-size:8;padding:11px;font:inherit;font-size:14px;line-height:1.75;color:#304c3c;background:#fff;border-radius:7px}
 .highlight-field .note-color-mirror{background:#fffdf7}

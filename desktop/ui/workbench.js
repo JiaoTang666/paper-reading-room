@@ -271,7 +271,10 @@
  }
  function choosePanel(name,reveal=false){
   const overlay=!viewport.matches||readingLayout==='paper';
-  const alreadyOpen=overlayOpen&&name===activePanel;
+  const notesTab=form.querySelector('[data-tab="notes"]');
+  const showingNotes=notesTab.getAttribute('aria-selected')==='true';
+  const alreadyOpen=overlayOpen&&name===activePanel&&(name!=='notes'||showingNotes);
+  if(name==='notes'&&reveal)priorTab('notes');
   activePanel=name;
   if(reveal&&overlay){
    overlayOpen=!alreadyOpen;syncPanels();
@@ -295,6 +298,7 @@
   overlayBar.setAttribute('role','group');overlayBar.setAttribute('aria-label','侧栏操作');
   const target=panel===detail?'translation':'notes';
   const switchButton=control(target==='translation'?'切换到翻译':'切换到笔记',()=>{
+   if(target==='notes')priorTab('notes');
    activePanel=target;syncPanels();focusPanel();
   },'wb-header-button');
   const close=control('关闭侧栏',closePanel,'wb-close-side secondary');

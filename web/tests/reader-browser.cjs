@@ -35,6 +35,26 @@ async function run(){
   await page.waitForSelector('[data-page="2"][data-ready="true"]',{state:'attached'});
   assert(await page.locator('#workbenchNotes').isVisible());
   assert(!(await page.locator('#aiDialog').isVisible()));
+  const note='颜色回归测试\n保留多行记录';
+  const field=page.locator('#editor textarea[name="freeNote"]');
+  await field.fill(note);
+  await field.evaluate(el=>el.setSelectionRange(0,6));
+  await field.locator('..').getByRole('button',{name:'红色',exact:true}).click();
+  await page.waitForFunction(()=>{
+   const el=document.querySelector('#editor textarea[name="freeNote"]');
+   const mirror=el.previousElementSibling;
+   const line=getComputedStyle(el),display=getComputedStyle(mirror);
+   return el.parentNode.classList.contains('has-colors')&&
+    line.backgroundColor==='rgba(0, 0, 0, 0)'&&
+    line.color==='rgba(0, 0, 0, 0)'&&mirror.textContent===el.value+'\n'&&
+    line.fontSize===display.fontSize&&line.lineHeight===display.lineHeight&&
+    line.paddingLeft===display.paddingLeft&&
+    getComputedStyle(mirror.querySelector('span')).color==='rgb(189, 65, 65)';
+  });
+  await page.locator('#editor [data-tab="ideas"]').click();
+  assert(!(await field.isVisible()));
+  await page.getByRole('button',{name:'笔记',exact:true}).first().click();
+  assert(await field.isVisible());
   await page.getByRole('button',{name:'翻译',exact:true}).first().click();
   assert(await page.locator('#aiDialog').isVisible());
   await page.getByRole('button',{name:'笔记',exact:true}).first().click();
@@ -66,6 +86,8 @@ async function run(){
   await page.reload();
   await page.click('.wb-resume button');
   await page.waitForFunction(()=>readingDocument?.numPages===30&&getPaper().lastReadAt);
+  assert.equal(await field.inputValue(),note);
+  await page.waitForFunction(()=>document.querySelector('textarea[name="freeNote"]').parentNode.classList.contains('has-colors'));
   await page.setViewportSize({width:390,height:844});
   await page.getByRole('button',{name:'笔记',exact:true}).first().click();
   await page.getByRole('button',{name:'切换到翻译',exact:true}).click();

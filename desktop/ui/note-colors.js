@@ -27,7 +27,19 @@ if(typeof document!=='undefined'){
   let previous=el.value,range=[0,0];
   function selection(){if(document.activeElement===el)range=[el.selectionStart,el.selectionEnd]}
   function draw(){const owner=ownerFor(el),colors=read(owner,keyFor(el),el.value);wrap.classList.toggle('has-colors',!!colors.length);mirror.replaceChildren();let pos=0;for(const r of colors){mirror.append(document.createTextNode(el.value.slice(pos,r.start)));const span=document.createElement('span');span.style.color=NoteColors.palette[r.color];span.textContent=el.value.slice(r.start,r.end);mirror.append(span);pos=r.end}mirror.append(document.createTextNode(el.value.slice(pos)+'\n'));mirror.scrollTop=el.scrollTop;mirror.scrollLeft=el.scrollLeft}
-  function size(){mirror.style.left=el.offsetLeft+el.clientLeft+'px';mirror.style.top=el.offsetTop+el.clientTop+'px';mirror.style.width=el.clientWidth+'px';mirror.style.height=el.clientHeight+'px';draw()}
+  function size(){
+   const style=getComputedStyle(el);
+   for(const property of [
+    'fontFamily','fontSize','fontWeight','fontStyle','fontStretch','lineHeight',
+    'letterSpacing','wordSpacing','textIndent','textTransform','tabSize','whiteSpace',
+    'overflowWrap','wordBreak','paddingTop','paddingRight','paddingBottom','paddingLeft'
+   ])mirror.style[property]=style[property];
+   mirror.style.left=el.offsetLeft+el.clientLeft+'px';
+   mirror.style.top=el.offsetTop+el.clientTop+'px';
+   mirror.style.width=el.clientWidth+'px';
+   mirror.style.height=el.clientHeight+'px';
+   draw();
+  }
   function apply(color){const [start,end]=range;if(start===end){toast('请先选中要调整颜色的文字');el.focus();return}if(timer)save();const owner=ownerFor(el);if(!owner)return;const key=keyFor(el),before=owner.noteColors?JSON.parse(JSON.stringify(owner.noteColors)):null;write(owner,key,el.value,NoteColors.paint(read(owner,key,el.value),start,end,color));owner.updated=Date.now();if(!persist()){if(before)owner.noteColors=before;else delete owner.noteColors;toast('颜色未保存，请检查存储');return}draw();el.focus();el.setSelectionRange(start,end);toast(color?'已设置文字颜色':'已恢复默认颜色')}
   el.addEventListener('input',()=>{const owner=ownerFor(el),key=keyFor(el);if(owner){const old=read(owner,key,previous);if(old.length)write(owner,key,el.value,NoteColors.edit(old,previous,el.value))}previous=el.value;range=[el.selectionStart,el.selectionEnd];draw()});
   for(const event of ['select','keyup','mouseup','focus'])el.addEventListener(event,selection);
