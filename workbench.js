@@ -352,18 +352,11 @@
   syncPanels();
  };
 
- const settings=dialog('workbenchSettings','设置'),settingsAppearance=document.createElement('div');
- settingsAppearance.className='wb-settings-line';
- const theme=actions.querySelector('.appearance-control');
- theme.querySelector('span').hidden=false;settingsAppearance.append(theme);
- reader.querySelector('.appearance-control')?.remove();
- const api=$('#aiSettings'),local=$('#localModelChoice').closest('details'),storage=$('.storage-disclosure');
- api.querySelector('summary').textContent='模型 API';
- local.querySelector('summary').textContent='本地小模型';
- const notice=$('.ai-notice-disclosure');
+ const settings=dialog('workbenchSettings','数据与备份');
+ const storage=$('.storage-disclosure');
  const backupLayout=storage.querySelector('.sidefooter');backupLayout.querySelector('.side-note').hidden=true;
  storage.open=false;
- settings.content.append(settingsAppearance,api,local,notice,storage);
+ settings.content.append(storage);
  const backupProgress=$('#fullBackupStatus');
  settings.element.addEventListener('close',()=>{
   if(!settings.element.open&&backupProgress?.parentElement===settings.content)document.body.append(backupProgress);
@@ -371,34 +364,9 @@
  function openSettings(section=''){
   if(!settings.element.open)settings.element.showModal();
   if(backupProgress)settings.content.append(backupProgress);
-  if(section==='models'){
-   api.open=true;api.querySelector('summary').focus();api.scrollIntoView({block:'nearest'});
-  }
-  if(!aiConfig){
-   const hint=$('#aiConfigHint');
-   void prepareAiService().then(()=>{
-    if(!aiConfig)hint.textContent='当前无法连接本机服务，请确认观澜仍在运行。';
-   });
-  }
  }
  const homeSettings=control('设置',()=>openSettings(),'wb-header-button');
  actions.append(homeSettings);
- const modelShortcut=control('模型设置',()=>openSettings('models'),'wb-header-button');
- const aiHeader=translation.querySelector('.dialog-head');
- aiHeader.append(modelShortcut);
- aiHeader.querySelector('p')?.remove();
- const aiBody=translation.querySelector('.ai-body');
- const wholePdf=$('#pdfTranslateEngine').closest('details');
- wholePdf.querySelector('summary').textContent='整篇或指定页翻译';
- aiBody.append(wholePdf);
- translation.querySelector('[data-ai-task="translate"]').textContent='模型翻译';
- translation.querySelector('[data-ai-task="explain"]').textContent='解读';
- setFieldLabel('#aiSource','原文');
- setFieldLabel('#aiResult','译文 / 解读');
- function setFieldLabel(selector,text){
-  const title=$(selector).closest('label')?.querySelector('span');
-  if(title)title.textContent=text;
- }
  const research=dialog('workbenchResearch','研究工具');
  const researchButtons=$('.research-buttons');
  research.content.append(researchButtons);

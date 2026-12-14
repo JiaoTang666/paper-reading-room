@@ -42,31 +42,8 @@
  const dockBtn=button('收起笔记',()=>fold(!ws.classList.contains('gl-fold')));
  const status=document.createElement('span');status.textContent='中文译文';
  const output=document.createElement('div');output.className='gl-output';output.tabIndex=0;
- const box=$('#pdfTranslateEngine').closest('details');
  bar.append(status,sync,load,tools,input);ai.prepend(bar,output);modes.append(dockBtn);
- // Keep a single primary action in the reading pane.
- const body=ai.querySelector('.ai-body'),head=ai.querySelector('.dialog-head h2');
- head.textContent='论文翻译';
- const sourceInput=$('#aiSource'),result=$('#aiResult');
- sourceInput.placeholder='选取 PDF 原文，或粘贴要翻译的段落';
- result.placeholder='译文将显示在这里';
- result.closest('label').querySelector('span').textContent='中文译文';
- $('#translatePage').textContent='提取本页';
- $('#translateSelection').textContent='使用选区';
- $('#aiStop').textContent='取消';
- $('#aiSettings .ai-settings-body').append($('#aiConnectLocal'));
- $('#translationCompare').hidden=true;
- ai.querySelector('[data-ai-task=explain]').hidden=true;
- ai.querySelector('[data-ai-task=pdfmath_google]').hidden=true;
- const copy=button('复制译文',async()=>{
-  if(!result.value.trim())return;
-  try{await navigator.clipboard.writeText(result.value);toast('已复制译文')}
-  catch{result.focus();result.select();toast('已选中译文，请用复制快捷键')}
- });
- const actions=$('#aiSave').parentElement;actions.prepend(copy);
- function refreshActions(){actions.hidden=!result.value.trim()||aiBusy}
- new MutationObserver(refreshActions).observe(ai,{attributes:true,attributeFilter:['data-translation','aria-busy']});
- result.addEventListener('input',refreshActions);refreshActions();
+ const body=ai.querySelector('.ai-body');
  const grip=document.createElement('div');grip.className='gl-grip';grip.tabIndex=0;grip.role='separator';
  grip.setAttribute('aria-label','调整笔记高度');grip.setAttribute('aria-orientation','horizontal');
  $('#workbenchNotes').prepend(grip);
@@ -77,8 +54,8 @@
  window.paperWorkbench.showTranslation=function(){
   oldShow.call(this);body.scrollTop=0;
   if(paired){
-   showTools(true);box.open=false;
-   ai.querySelector('.ai-body').append(box);
+   showTools(true);
+
    ai.querySelector('.ai-body').scrollTop=0;
   }
  };
@@ -96,8 +73,8 @@
   tools.textContent=on?'查看译文':'翻译工具';
   ai.classList.toggle('gl-translated',!!doc);
   if(on){
-   box.open=true;
-   ai.querySelector('.ai-body').prepend(box);
+
+
    ai.scrollTop=ai.querySelector('.ai-body').scrollTop=0;
   }
  }
@@ -108,8 +85,8 @@
   fold(false);
   if(on){setTab('notes');showTools(!doc);if(doc)requestAnimationFrame(follow)}
   else {
-   ws.classList.remove('gl-tools');box.open=false;
-   ai.querySelector('.ai-body').append(box);
+   ws.classList.remove('gl-tools');
+
    ai.scrollTop=0;
   }
  }
@@ -147,7 +124,7 @@
   }catch(err){if(rev===generation){reset();status.textContent=err.message.startsWith('页数')?err.message:'译文读取失败';showTools(true)}}
  }
  input.onchange=()=>{const file=input.files[0];input.value='';if(file)display(file)};
- window.guanlanTranslation=(bytes,owner)=>{if(owner===readingDocument)display(new Blob([bytes],{type:'application/pdf'}))};
+
  const live=new Map();
  function paint(){
   const top=output.getBoundingClientRect().top,h=output.clientHeight;

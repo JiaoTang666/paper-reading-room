@@ -48,11 +48,10 @@
   $('#researchPlanSources').textContent=editing.sources.map(s=>(s.label||'证据')+' · '+(s.paperTitle||'未知论文')+(s.page?' · 第 '+s.page+' 页':' · 未记录页码')).join('\n');
   message.textContent='';editor.showModal();form.elements.hypothesis.focus();
  }
- function createPlan(fromAi){
+ function createPlan(){
   try{
    const sources=chosenSources(),anchor=findEvidence(sources[0].paperId,sources[0].cardId,sources[0].evidenceId);if(!anchor)throw Error('首条证据已变化，请重新选择。');
-   const draft=fromAi?$('#evidenceAiOutput').value.trim():'';if(fromAi&&($('#evidenceAiTask').value!=='plan'||!draft))throw Error('请先生成“假设与实验草案”，或选择手动新建。');
-   if(draft.length>12000)throw Error('AI 草稿超过 12000 字，请先导出草稿后手动新建计划。');openPlan(null,anchor,sources,draft);
+   openPlan(null,anchor,sources,'');
   }catch(e){$('#evidenceStatus').textContent=e.message||'无法新建计划。'}
  }
  const runDialog=$('#experimentDialog'),runForm=$('#experimentForm'),runList=$('#experimentList'),runStatus=$('#experimentStatus');
@@ -101,7 +100,7 @@
   if(event.target.closest('[data-run-edit]')){runEditing=run.id;for(const name of runFields)runForm.elements[name].value=name==='verdict'?(verdicts.includes(run[name])?run[name]:'尚无结论'):String(run[name]||'');$('#experimentFormTitle').textContent='编辑本次尝试';$('#experimentFormSummary').textContent='编辑实验记录';$('#experimentNew').hidden=false;$('#experimentFormPanel').open=true;runStatus.textContent='';runForm.elements.date.focus();return}
   if(event.target.closest('[data-run-delete]')){if(!confirm('删除这条实验记录？此操作不可撤销。'))return;const plans=current.anchor.e.researchPlans.map(x=>x?.id===current.plan.id?{...x,runs:runs.filter(r=>r?.id!==run.id),updatedAt:new Date().toISOString()}:x);if(!setPlans(current.anchor,plans,runStatus))return;if(runEditing===run.id)resetRunForm();showRuns();renderPlans();runStatus.textContent='实验记录已删除。'}
  };
- $('#researchPlanNew').onclick=()=>createPlan(false);$('#planFromAi').onclick=()=>createPlan(true);
+ $('#researchPlanNew').onclick=()=>createPlan();
  $('#researchPlanClose').onclick=$('#researchPlanCancel').onclick=()=>editor.close();editor.addEventListener('close',()=>{editing=null});
  form.onsubmit=event=>{
   event.preventDefault();if(!editing)return;const anchor=findEvidence(editing.anchor.paperId,editing.anchor.cardId,editing.anchor.evidenceId);
@@ -124,7 +123,7 @@
   if(event.target.closest('[data-plan-edit]')){openPlan(plan,anchor,plan.sources||[],'');return}
   if(event.target.closest('[data-plan-delete]')){const count=Array.isArray(plan.runs)?plan.runs.length:0;if(!confirm('删除此验证计划？'+(count?'其中 '+count+' 条实验记录也会删除。':'')+'证据和摘录仍会保留，此操作不可撤销。'))return;if(!setPlans(anchor,anchor.e.researchPlans.filter(x=>x?.id!==plan.id)))return;renderPlans();$('#evidenceStatus').textContent='验证计划已删除，原证据仍保留。';return}
   if(event.target.closest('[data-plan-export]')){
-   const labels={hypothesis:'可验证的假设',baseline:'对照 / 基线',variables:'变量与条件',metrics:'评价指标',falsification:'可能推翻假设的结果',procedure:'实验步骤',observation:'当前观察',draft:'AI 草稿 / 个人补充'};
+   const labels={hypothesis:'可验证的假设',baseline:'对照 / 基线',variables:'变量与条件',metrics:'评价指标',falsification:'可能推翻假设的结果',procedure:'实验步骤',observation:'当前观察',draft:'个人补充'};
    let out='# '+(plan.title||'未命名验证计划')+'\n\n研究问题：'+anchor.e.question+'\n\n状态：'+(plan.state||'待设计')+'\n\n创建：'+(plan.createdAt||'')+'\n\n更新：'+(plan.updatedAt||'')+'\n\n计划内容及 AI 建议需要人工核验；状态由使用者填写。\n';
    for(const [key,label] of Object.entries(labels))out+='\n## '+label+'\n\n'+(plan[key]||'待填写')+'\n';
    out+='\n## 实验记录\n';for(const run of Array.isArray(plan.runs)?plan.runs:[])if(run)out+='\n### '+(run.date||'未记录日期')+' · '+(run.title||'未命名尝试')+'\n\n对假设的判断：'+(run.verdict||'尚无结论')+'\n\n条件与配置：'+(run.setup||'')+'\n\n指标与观察：'+(run.result||'')+'\n\n数据 / 代码 / 结果位置：'+(run.artifact||'')+'\n\n局限与下一步：'+(run.next||'')+'\n';

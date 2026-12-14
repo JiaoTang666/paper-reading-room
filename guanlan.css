@@ -28,7 +28,7 @@ html.wb .wb-resume,html.wb .wb-empty{
  content:"";position:absolute;inset:0 calc(-1 * var(--wb-shelf-gutter) + 2px);z-index:-1;
  background:linear-gradient(90deg,#fbf8f2ed,transparent 65%),url(guanlan.png) calc(50% + var(--drift,0px)) 54%/104% auto no-repeat;
  mask-image:linear-gradient(transparent,#000 12%,#000 82%,transparent);
- transition:background-position 1.3s ease-out
+ transition:background-position 2s cubic-bezier(.2,.68,.32,1)
 }
 .wb-resume h1,.wb-empty h1{font:600 clamp(24px,2.48vw,46px)/1.12 var(--serif);margin:14px 0;letter-spacing:-.022em}
 .wb-resume p{color:#554539;font:16px var(--serif)}
@@ -90,10 +90,10 @@ html.wb body.focus-reading #workspace.gl-dual.gl-fold>#workbenchNotes,
  html.wb .library #list .wb-paper-title{font-size:15px}
 }
 @media(prefers-reduced-motion:no-preference){
- .gl-dual #workbenchNotes,.gl-dual .gl-output,.wb-resume-content,.gl-dual .gl-bar{animation:gl-enter .28s ease-out}
+ .gl-dual #workbenchNotes,.gl-dual .gl-output,.wb-resume-content,.gl-dual .gl-bar{animation:gl-enter .38s cubic-bezier(.22,.7,.24,1)}
  .wb-resume button:hover{transform:translateY(-2px)}
  .gl-btn,.wb-resume button{transition:color .18s,border-color .18s,transform .2s}
- @keyframes gl-enter{from{opacity:0;transform:translateY(7px)}}
+ @keyframes gl-enter{from{opacity:0;transform:translateY(4px)}}
 }
 @media(prefers-reduced-motion:reduce){.wb-resume:before,.wb-empty:before{transition:none}}
 .gl-dual #aiDialog .ai-body{flex:1;min-height:0;overflow:auto}
@@ -115,36 +115,69 @@ html.wb .gl-dual #editor .edit-body{padding-top:6px}
 .topbar .wb-library-nav .gl-btn{font-size:17px}
 @media(max-width:1160px){html.wb .topbar .wb-library-nav{gap:5px;margin-left:0}}
 @media(max-width:540px){.wb-library-nav .gl-btn{font-size:13px;padding:5px}}
-/* Web reading: a single translation action, with feedback near the selection. */
-html.wb #aiDialog :is(.ai-actions[hidden],[data-ai-task][hidden],.gl-btn[hidden],#translationCompare[hidden]){display:none!important}
-html.wb #aiDialog .ai-body .translation-actions{justify-content:flex-end;margin:0 0 6px;gap:4px}
-html.wb #aiDialog .translation-actions button{background:none;border:none;min-height:26px;padding:3px 7px;color:var(--wb-muted)}
-html.wb #aiDialog .translation-actions button:hover{background:var(--wb-tint);color:var(--wb-accent)}
-html.wb #aiDialog .ai-body #aiSource{min-height:90px;height:16dvh;line-height:1.65}
-html.wb #aiDialog .ai-body #aiResult{min-height:155px;height:29dvh;background:var(--wb-paper);font:17px/1.9 var(--serif);color:var(--wb-ink)}
-#aiDialog #aiStatus{overflow-wrap:anywhere}
-#aiDialog[data-translation=error] #aiStatus{color:#9f3124}
-#aiDialog .ai-actions:has([data-ai-task]){position:relative;padding-bottom:5px}
-#aiDialog[data-translation=busy] .ai-actions:has([data-ai-task]):after{
- content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--wb-accent),transparent) 0 0/50% 100% no-repeat
+/* Warm library and a quiet writing surface */
+html.wb #kbOpen{font:600 16px var(--serif);color:var(--wb-accent);white-space:nowrap}
+html.wb .topbar .wb-library-nav{margin-left:0;gap:8px}
+html.wb .topbar .brand{margin-right:8px}
+html.wb #knowledgeBook{width:min(1100px,96vw);max-width:none;height:min(810px,92dvh);max-height:none;padding:0;overflow:hidden;color:var(--wb-ink)}
+#knowledgeBook>header{height:58px;gap:14px;background:var(--wb-page)}
+#knowledgeBook>header h2{font:600 23px var(--serif)}
+#knowledgeBook header span{margin-left:auto;font-size:12px;color:var(--wb-muted)}
+.kb-grid{display:grid;grid-template-columns:26% 1fr;height:calc(100% - 58px)}
+.kb-grid aside,.kb-grid section:not([hidden]){display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0;padding:22px}
+.kb-grid aside{background:var(--wb-paper);border-right:1px solid var(--wb-border)}
+.kb-grid section{background:var(--wb-surface);padding:clamp(18px,3vw,44px)!important}
+.kb-grid nav{overflow:auto;flex:1}
+.kb-grid nav h3{margin:14px 4px 6px;font:600 14px var(--serif);color:var(--wb-accent)}
+.kb-grid .gl-entry{font-size:14px;line-height:1.5;padding:11px 9px}
+.kb-grid [aria-current=true]{background:var(--wb-tint);border-inline-start:2px solid var(--wb-accent)}
+.kb-grid input,.kb-grid select,.kb-grid textarea{font-family:inherit;font-size:14px;line-height:1.6;color:var(--wb-ink);min-width:0;border:1px solid var(--wb-border);border-radius:5px;padding:8px;background:transparent}
+.kb-grid .kb-foot,.kb-meta,.kb-note-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.kb-meta input{width:55%}
+#kbTitle{font:600 clamp(19px,2vw,28px) var(--serif);border:none;padding:10px 0}
+#kbText{font:17px/2 var(--serif);resize:none;flex:1;padding:0 8px 0 0;border:none;min-height:0;overflow:auto}
+.kb-grid .gl-btn,.kb-note-row .gl-btn{font-size:13px}
+.kb-note-row{color:var(--wb-muted);font-size:12px;border-bottom:1px solid var(--wb-divider);margin:0 0 12px}
+.kb-clips .cards-head p,.kb-clips .section-kicker,[data-pane=notes] .section-intro{display:none}
+#editor [data-pane=notes] .structured-notes{background:transparent;border:none;box-shadow:none;margin:0;border-bottom:1px solid var(--wb-divider)}
+#editor [data-pane=notes] .structured-notes>summary{padding:12px 2px;color:var(--wb-muted)}
+html.wb #editor [name=freeNote]{height:clamp(155px,30dvh,400px);resize:vertical}
+html.wb #editor [name=highlight]{height:clamp(90px,15dvh,210px);resize:vertical}
+html.wb .gl-dual #editor :is([name=freeNote],[name=highlight]){height:126px}
+html.wb #aiDialog .ai-body #aiResult{height:27dvh;font:16px/1.85 var(--serif);color:var(--wb-ink);background:var(--wb-paper)}
+html.wb #aiDialog .ai-body #aiSource{height:22dvh;font:16px/1.6 Georgia,serif}
+html.wb #aiDialog .gl-btn[hidden]{display:none!important}
+@media(max-width:1150px){
+ html.wb .topbar{gap:5px}
+ html.wb .topbar .wb-library-nav{gap:1px}
+ html.wb .topbar .wb-library-nav button{font-size:14px!important;padding-inline:6px}
 }
-#aiDialog[data-translation=busy] #aiResult{opacity:.58}
-#aiDialog[data-translation=busy] #aiStop{display:inline-flex}
-#aiDialog #aiStop[hidden]{display:none!important}
-#aiDialog .ai-actions:has(#aiSave){justify-content:flex-end}
-#aiDialog .gl-bar span{font-size:14px}
+@media(max-width:760px){
+ html.wb .topbar{flex-wrap:wrap}
+ html.wb .topbar .top-actions{flex-wrap:wrap}
+ html.wb #kbOpen{font-size:14px}
+ .kb-grid{grid-template-columns:100%;grid-template-rows:32% 68%}
+ .kb-grid aside{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px}
+ .kb-grid nav{grid-column:1/-1;grid-row:2;min-height:0}
+ .kb-grid aside>div{grid-column:1/-1}
+ .kb-grid section:not([hidden]){gap:5px;padding:12px!important}
+ #knowledgeBook header span{max-width:50%;font-size:11px}
+}
 @media(prefers-reduced-motion:no-preference){
- .gl-rings{position:absolute;left:48.5%;top:75%;width:13%;height:10%;transform:translate(-50%,-50%);pointer-events:none;z-index:-1}
- .gl-rings:before,.gl-rings:after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid #4579757a;box-shadow:0 1px 1px white;animation:gl-water 6s ease-out infinite}
- .gl-rings:after{animation-delay:-3s}
- @keyframes gl-water{from{transform:scale(.3);opacity:0}20%{opacity:.9}to{transform:scale(1.7);opacity:0}}
- .wb-resume:before,.wb-empty:before{animation:gl-mist 18s ease-in-out infinite alternate}
- @keyframes gl-mist{to{background-size:100% 100%,106% auto}}
- #aiDialog[data-translation=busy] .ai-actions:has([data-ai-task]):after{animation:gl-flow 1.4s linear infinite}
- @keyframes gl-flow{from{background-position:-100% 0}to{background-position:200% 0}}
- .selection-tools:not([hidden]){animation:gl-appear .16s ease-out}
- #aiDialog[data-translation=done] #aiResult{animation:gl-enter .3s ease-out}
- .wb-active-panel#aiDialog:not(.hidden) .ai-body{animation:gl-enter .22s ease-out}
- @keyframes gl-appear{from{opacity:0;translate:0 5px}}
+ .gl-rings{position:absolute;left:48.5%;top:75%;width:12%;height:9%;transform:translate(-50%,-50%);pointer-events:none;z-index:-1}
+ .gl-rings:before,.gl-rings:after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid #fff;box-shadow:0 1px 2px #335e6560;animation:gl-water 9s ease-out infinite}
+ .gl-rings:after{animation-delay:-4.5s}
+ @keyframes gl-water{0%{transform:scale(.5);opacity:0}28%{opacity:.45}100%{transform:scale(1.65);opacity:0}}
+ .wb-resume:before,.wb-empty:before{animation:lake 28s ease-in-out infinite alternate;transform-origin:48.5% 75%}
+ @keyframes lake{to{transform:scaleY(1.016)}}
+ .gl-book[open],.selection-tools:not([hidden]),.wb-active-panel .ai-body,.structured-notes[open]>:not(summary){animation:gl-enter .23s cubic-bezier(.2,.68,.32,1)}
+ .wb .gl-entry,.wb .gl-btn,.wb .navitem{transition:background-color .22s,color .22s,border-color .22s}
 }
-@media(max-width:760px){.gl-rings{display:none}.wb-resume:before,.wb-empty:before{animation:none}}
+@media(max-width:760px){.gl-rings{display:none}}
+@media(prefers-reduced-motion:reduce){html.wb *,html.wb *:before,html.wb *:after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+/* Keep the next field still when focus leaves the colour controls. */
+#editor .note-color-wrap:focus-within{z-index:4}
+#editor .note-color-toolbar{position:absolute;right:0;bottom:calc(100% + 2px);z-index:6;background:var(--wb-surface);border:1px solid var(--wb-border);padding:3px;border-radius:7px;box-shadow:0 3px 12px #35282012}
+#editor .note-color-toolbar .note-color-hint{display:none}
+#editor .note-color-toolbar button{width:23px;height:23px;padding:0}
+#editor .note-color-toolbar .note-color-clear{width:auto;padding-inline:6px}

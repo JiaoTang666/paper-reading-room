@@ -22,5 +22,5 @@ function applyReadingLayout(layout,savePreference=true){
 document.querySelectorAll('button[data-reading-layout]').forEach(button=>button.addEventListener('click',()=>applyReadingLayout(button.dataset.readingLayout)));
 window.addEventListener('paper-appearance-change',()=>applyReadingLayout(window.paperAppearance.getLayout(),false));
 const setAiSourceBeforeReadingLayout=setAiSource;
-setAiSource=function(text,page,anchor=null){const result=setAiSourceBeforeReadingLayout(text,page,anchor);if(text&&text.length<=8000)window.paperWorkbench?.showTranslation();return result};
+setAiSource=function(text,page,anchor=null){const result=setAiSourceBeforeReadingLayout(text,page,anchor);if(result)window.paperWorkbench?.showTranslation();return result};
 applyReadingLayout(readingLayout,false);

@@ -180,7 +180,7 @@ def main():
     webview.settings['OPEN_EXTERNAL_LINKS_IN_BROWSER'] = True
     webview.settings['ALLOW_DOWNLOADS'] = True
     webview.settings['ALLOW_FILE_URLS'] = False
-    window = webview.create_window('纸间 · 论文阅读工作台', assistant.ORIGIN + '/', js_api=api, width=1440, height=900, min_size=(820, 600), text_select=True, background_color='#edf2ee')
+    window = webview.create_window('观澜 · 论文阅读工作台', assistant.ORIGIN + '/', js_api=api, width=1440, height=900, min_size=(820, 600), text_select=True, background_color='#fbf8f2')
     api._window = window
     try:
         webview.start(gui='edgechromium', private_mode=False, storage_path=str(library.root.parent / 'webview'), icon=str(ROOT / 'zhijian.ico'))

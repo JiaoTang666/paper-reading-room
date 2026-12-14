@@ -31,6 +31,19 @@ async function run(){
    return route.fulfill({path:path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1))});
   });
   await page.goto('http://localhost/');
+  assert.equal(await page.locator('.appearance-control,#aiSettings,#localModelChoice').count(),0);
+  await page.click('#kbOpen');
+  assert.match(await page.inputValue('#kbText'),/IoU/);
+  assert(await page.locator('#kbRemove').isVisible());
+  assert(await page.locator('#kbMarkdown').isVisible());
+  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('gl-loading')),false);
+  await page.click('#kbNew');
+  await page.fill('#kbTopic','图像分割');await page.fill('#kbTitle','测试知识点');
+  await page.fill('#kbText','测试内容');
+  await page.selectOption('#knowledgeBook select',{label:'方法拆解'});
+  await page.reload();await page.click('#kbOpen');
+  assert.match(await page.inputValue('#kbText'),/关键假设/);
+  await page.keyboard.press('Escape');
   await page.locator('#newPdfFile').setInputFiles({name:'reader-test.pdf',mimeType:'application/pdf',buffer:fixture(30)});
   await page.waitForSelector('[data-page="2"][data-ready="true"]',{state:'attached'});
   assert(await page.locator('#workbenchNotes').isVisible());
@@ -51,54 +64,25 @@ async function run(){
     line.paddingLeft===display.paddingLeft&&
     getComputedStyle(mirror.querySelector('span')).color==='rgb(189, 65, 65)';
   });
-  // Translation regressions use a local stub. No provider or personal library is accessed.
-  let requests=0,reply='success';
-  await page.route('https://translator.invalid/**',async route=>{
-   requests++;
-   const payload=route.request().postDataJSON();
-   const json=reply==='incomplete'?{status:'incomplete',output_text:'partial'}:
-    payload.input?{status:'completed',output:[{type:'message',content:[{type:'output_text',text:'响应译文'}]}]}:
-    {choices:[{message:{content:'聊天译文'},finish_reason:'stop'}]};
-   if(reply==='slow')await new Promise(resolve=>setTimeout(resolve,350));
-   await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}}).catch(()=>{});
-  });
+  await page.click('.kb-collect');
+  assert.match(await page.inputValue('#kbText'),/颜色回归/);
+  await page.keyboard.press('Escape');
   await page.evaluate(()=>{
-   aiTabConfig={model:'fixture',key:'fake-test-key',base:'https://translator.invalid/v1',mode:'responses'};
-   translateExcerpt('Original text',1);
+   const click=HTMLAnchorElement.prototype.click;
+   HTMLAnchorElement.prototype.click=function(){
+    if(this.hostname==='www.deepl.com'){window.testHref=this.href;return}
+    return click.call(this);
+   };
+   translateExcerpt('Two images / masks #1',1);
   });
-  const result=page.locator('#aiResult');
-  await page.waitForSelector('#aiDialog[data-translation=done]');
-  assert.equal(await result.inputValue(),'响应译文');
-  assert.equal(requests,1);
-  assert(!(await page.locator('[data-ai-task=pdfmath_google]').isVisible()));
-  assert(await page.locator('#aiSave').isVisible());
-  reply='incomplete';
-  await page.click('[data-ai-task=translate]');
-  await page.waitForSelector('#aiDialog[data-translation=error]');
-  assert.equal(await result.inputValue(),'响应译文');
-  reply='slow';
-  await page.click('[data-ai-task=translate]');
-  await page.click('#aiStop');
-  await page.waitForSelector('#aiDialog[data-translation=error]');
-  assert.equal(await result.inputValue(),'响应译文');
-  reply='success';
-  await page.evaluate(()=>{aiTabConfig.mode='chat'});
-  await page.click('[data-ai-task=translate]');
-  await page.waitForSelector('#aiDialog[data-translation=done]');
-  assert.equal(await result.inputValue(),'聊天译文');
-  await page.evaluate(()=>{
-   aiTabConfig=null;browserReady=true;
-   Object.defineProperty(window,'Translator',{configurable:true,value:{create:async()=>({
-    translate:async()=>'浏览器译文',destroy(){}
-   })}});
-   translateExcerpt('Test local translation',1);
-  });
-  await page.waitForFunction(()=>document.querySelector('#aiResult').value==='浏览器译文');
-  await page.evaluate(()=>{browserReady=false;delete window.Translator});
+  assert.equal(await page.evaluate(()=>decodeURIComponent(new URL(testHref).hash)),'#en/zh/Two images / masks #1');
+  await page.fill('#aiResult','译文测试');
+  await page.click('#aiSave');
+  assert(await page.evaluate(()=>getPaper().cards.some(c=>c.thought==='译文测试')));
   await page.getByRole('button',{name:'笔记',exact:true}).first().click();
   await page.getByRole('button',{name:'对读',exact:true}).click();
   await page.waitForSelector('.gl-dual .gl-bar');
-  assert(await page.locator('#pdfTranslateRun').isVisible());
+  assert(await page.locator('#deepOpen').isVisible());
   const translated=page.locator('.gl-bar input');
   await translated.setInputFiles({name:'wrong.pdf',mimeType:'application/pdf',buffer:fixture(2)});
   await page.waitForFunction(()=>document.querySelector('.gl-bar span').textContent.includes('页数'));
@@ -143,8 +127,8 @@ async function run(){
   await page.mouse.move(bounds[2],bounds[3],{steps:12});await page.mouse.up();
   await page.click('[data-selection-action="excerpt"]');
   if(await page.locator('.selection-review-dialog').isVisible())await page.click('[data-review-excerpt]');
-  assert.equal(await page.evaluate(()=>getPaper().cards[0].sourceAnchor.version),2);
-  await page.click('#cardList .page-link');
+  assert.equal(await page.evaluate(()=>getPaper().cards.at(-1).sourceAnchor.version),2);
+  await page.locator('#cardList .page-link').last().click();
   await page.waitForFunction(()=>[1,2].every(n=>pdfFlow.record(n).el.querySelector('.pdf-source-highlight')));
   await page.click('#closeReader');
   await page.reload();
