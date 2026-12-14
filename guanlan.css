@@ -119,24 +119,10 @@ html.wb .gl-dual #editor .edit-body{padding-top:6px}
 html.wb #kbOpen{font:600 16px var(--serif);color:var(--wb-accent);white-space:nowrap}
 html.wb .topbar .wb-library-nav{margin-left:0;gap:8px}
 html.wb .topbar .brand{margin-right:8px}
-html.wb #knowledgeBook{width:min(1100px,96vw);max-width:none;height:min(810px,92dvh);max-height:none;padding:0;overflow:hidden;color:var(--wb-ink)}
-#knowledgeBook>header{height:58px;gap:14px;background:var(--wb-page)}
-#knowledgeBook>header h2{font:600 23px var(--serif)}
-#knowledgeBook header span{margin-left:auto;font-size:12px;color:var(--wb-muted)}
-.kb-grid{display:grid;grid-template-columns:26% 1fr;height:calc(100% - 58px)}
-.kb-grid aside,.kb-grid section:not([hidden]){display:flex;flex-direction:column;gap:14px;min-height:0;min-width:0;padding:22px}
-.kb-grid aside{background:var(--wb-paper);border-right:1px solid var(--wb-border)}
-.kb-grid section{background:var(--wb-surface);padding:clamp(18px,3vw,44px)!important}
-.kb-grid nav{overflow:auto;flex:1}
-.kb-grid nav h3{margin:14px 4px 6px;font:600 14px var(--serif);color:var(--wb-accent)}
-.kb-grid .gl-entry{font-size:14px;line-height:1.5;padding:11px 9px}
-.kb-grid [aria-current=true]{background:var(--wb-tint);border-inline-start:2px solid var(--wb-accent)}
-.kb-grid input,.kb-grid select,.kb-grid textarea{font-family:inherit;font-size:14px;line-height:1.6;color:var(--wb-ink);min-width:0;border:1px solid var(--wb-border);border-radius:5px;padding:8px;background:transparent}
-.kb-grid .kb-foot,.kb-meta,.kb-note-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
-.kb-meta input{width:55%}
+.kb-note-row{display:flex;justify-content:space-between;align-items:center;gap:8px}
 #kbTitle{font:600 clamp(19px,2vw,28px) var(--serif);border:none;padding:10px 0}
 #kbText{font:17px/2 var(--serif);resize:none;flex:1;padding:0 8px 0 0;border:none;min-height:0;overflow:auto}
-.kb-grid .gl-btn,.kb-note-row .gl-btn{font-size:13px}
+.kb-note-row .gl-btn{font-size:13px}
 .kb-note-row{color:var(--wb-muted);font-size:12px;border-bottom:1px solid var(--wb-divider);margin:0 0 12px}
 .kb-clips .cards-head p,.kb-clips .section-kicker,[data-pane=notes] .section-intro{display:none}
 #editor [data-pane=notes] .structured-notes{background:transparent;border:none;box-shadow:none;margin:0;border-bottom:1px solid var(--wb-divider)}
@@ -156,11 +142,6 @@ html.wb #aiDialog .gl-btn[hidden]{display:none!important}
  html.wb .topbar{flex-wrap:wrap}
  html.wb .topbar .top-actions{flex-wrap:wrap}
  html.wb #kbOpen{font-size:14px}
- .kb-grid{grid-template-columns:100%;grid-template-rows:32% 68%}
- .kb-grid aside{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:10px}
- .kb-grid nav{grid-column:1/-1;grid-row:2;min-height:0}
- .kb-grid aside>div{grid-column:1/-1}
- .kb-grid section:not([hidden]){gap:5px;padding:12px!important}
  #knowledgeBook header span{max-width:50%;font-size:11px}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -181,3 +162,51 @@ html.wb #aiDialog .gl-btn[hidden]{display:none!important}
 #editor .note-color-toolbar .note-color-hint{display:none}
 #editor .note-color-toolbar button{width:23px;height:23px;padding:0}
 #editor .note-color-toolbar .note-color-clear{width:auto;padding-inline:6px}
+/* 拾墨 */
+body.ink-writing{overflow:hidden}
+body.ink-writing> :not(#knowledgeBook):not(script):not(style){visibility:hidden}
+#knowledgeBook:not([hidden]){width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;padding:0;position:fixed;inset:0;z-index:2147483600;display:grid;grid-template-rows:70px minmax(0,1fr);background:#fcfaf4;color:#253a36;isolation:isolate;overflow:hidden;animation:ink-arrive .45s both}
+#knowledgeBook:before{content:"";position:absolute;inset:20% -4% -13%;z-index:-1;background:url(guanlan.png) center center/cover no-repeat;opacity:.38;mask-image:linear-gradient(transparent 14%,#000 72%);animation:ink-sail 32s ease-in-out infinite alternate;pointer-events:none}
+#knowledgeBook header{height:100%;display:flex;align-items:center;gap:24px;padding:0 3vw;border-bottom:1px solid #34584a1c;background:#fcfaf4de;position:relative;z-index:4}
+#knowledgeBook h2,#kbOpen{font:600 26px/1.4 KaiTi,STKaiti,serif;letter-spacing:.16em;margin:0;color:#243c34}
+#kbOpen{font-size:19px;border:none;background:none;position:relative}
+#kbOpen:after,#knowledgeBook h2:after{content:"墨";font:13px KaiTi,serif;display:inline-block;vertical-align:middle;color:#a33826;border:1px solid;padding:1px;letter-spacing:0;transform:rotate(-6deg);margin-left:5px}
+#knowledgeBook [role=status]{margin-left:auto;color:#596e63;font-size:13px}
+#knowledgeBook button,#knowledgeBook summary{background:transparent;border:0;color:inherit;font-size:15px;cursor:pointer;padding:9px 12px;transition:background .3s,color .3s;list-style:none;border-radius:5px}
+#knowledgeBook button:hover,#knowledgeBook summary:hover{background:#305b4910;color:#9a412e}
+#knowledgeBook details>div{position:absolute;top:58px;right:3vw;display:grid;width:210px;padding:10px;background:#fffef9;box-shadow:0 10px 35px #2d443524;border:1px solid #dadcd1;border-radius:9px}
+#knowledgeBook details label{padding:8px;font-size:13px}
+#knowledgeBook details button{text-align:left}
+#knowledgeBook #kbRemove{color:#a14431}
+.ink-layout{display:grid;grid-template-columns:clamp(236px,21vw,350px) 1fr;min-height:0}
+#knowledgeBook aside{display:flex;flex-direction:column;gap:14px;min-height:0;padding:26px 18px;background:#eef0e5aa;border-right:1px solid #2a473220}
+#knowledgeBook nav{overflow:auto;display:block;color:#718078;font-size:14px;padding:0 4px}
+#knowledgeBook nav h3{font:600 15px var(--serif);margin:24px 10px 6px}
+#knowledgeBook nav button{display:block;width:100%;text-align:left;white-space:nowrap;text-overflow:ellipsis;overflow:hidden;line-height:1.65;color:#303f39}
+#knowledgeBook nav [aria-current=true]{background:linear-gradient(96deg,#cedcd0ba,transparent);box-shadow:inset 2px 0 #9c422d}
+#knowledgeBook #kbNew{background:#244b42;color:white;font:17px var(--serif);padding:12px;transition:background .3s}
+#knowledgeBook #kbNew:hover{background:#386958}
+#knowledgeBook input:not([type=file]),#knowledgeBook textarea{border:none;outline:none;border-radius:0;box-shadow:none;background:transparent;width:100%;padding:0;color:#22332f;min-width:0;caret-color:#9c422d}
+#knowledgeBook #kbSearch,#knowledgeBook #kbTopic{font-size:14px;padding:8px;border-bottom:1px solid #2a473229}
+#knowledgeBook #kbSearch:focus,#knowledgeBook #kbTopic:focus{border-color:#416d5c}
+.ink-layout section{min-width:0;min-height:0;width:min(88%,890px);justify-self:center;display:flex;flex-direction:column;padding:clamp(34px,8vh,94px) 0 5vh}
+#knowledgeBook #kbTitle{font:600 clamp(26px,2.4vw,40px)/1.5 var(--serif);padding-bottom:16px;margin-bottom:22px;border-bottom:1px solid #36483922}
+#knowledgeBook #kbText{font:clamp(17px,1.18vw,20px)/2.1 var(--serif);letter-spacing:.025em;flex:1;resize:none;overflow:auto;padding-right:8px;background:transparent;text-shadow:0 0 5px #fff}
+#knowledgeBook ::placeholder{color:#80897f}
+#knowledgeBook #kbIndex{display:none}
+@keyframes ink-arrive{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes ink-sail{to{transform:translateX(2.4%) scale(1.035)}}
+@keyframes ink-mist{0%{transform:translateX(-12%);opacity:.34}100%{transform:translateX(15%);opacity:.75}}
+.wb-resume:after,.wb-empty:after{content:"";position:absolute;inset:0 14%;z-index:-1;pointer-events:none;background:radial-gradient(ellipse 25% 10% at 68% 56%,#fffdf4d9,transparent),radial-gradient(ellipse 18% 8% at 76% 61%,#fffef6b0,transparent);animation:ink-mist 15s ease-in-out infinite alternate;clip-path:inset(0)}
+@media(max-width:740px){
+ #knowledgeBook:not([hidden]){grid-template-rows:56px minmax(0,1fr)}
+ #knowledgeBook header{gap:4px;padding:0 8px}
+ #knowledgeBook h2{font-size:21px}
+ #knowledgeBook [role=status]{font-size:11px;max-width:30%}
+ #knowledgeBook #kbIndex{display:block}
+ .ink-layout{grid-template-columns:1fr}
+ #knowledgeBook aside{display:none;position:absolute;inset:56px 0 0;z-index:3;background:#f5f5eb}
+ #knowledgeBook.index-open aside{display:flex;animation:ink-arrive .24s}
+ #knowledgeBook #kbBack{font-size:13px}
+}
+@media(prefers-reduced-motion:reduce){#knowledgeBook,#knowledgeBook:before,.wb-resume:after,.wb-empty:after{animation:none!important}}

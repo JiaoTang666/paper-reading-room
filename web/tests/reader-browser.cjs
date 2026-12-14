@@ -33,16 +33,15 @@ async function run(){
   await page.goto('http://localhost/');
   assert.equal(await page.locator('.appearance-control,#aiSettings,#localModelChoice').count(),0);
   await page.click('#kbOpen');
-  assert.match(await page.inputValue('#kbText'),/IoU/);
-  assert(await page.locator('#kbRemove').isVisible());
-  assert(await page.locator('#kbMarkdown').isVisible());
-  assert.equal(await page.evaluate(()=>document.documentElement.classList.contains('gl-loading')),false);
-  await page.click('#kbNew');
+  assert.equal(await page.inputValue('#kbText'),'')
+  assert.equal(await page.locator('dialog#knowledgeBook').count(),0)
+  await page.click('#knowledgeBook summary')
+  assert(await page.locator('#kbMarkdown').isVisible())
   await page.fill('#kbTopic','图像分割');await page.fill('#kbTitle','测试知识点');
   await page.fill('#kbText','测试内容');
-  await page.selectOption('#knowledgeBook select',{label:'方法拆解'});
-  await page.reload();await page.click('#kbOpen');
-  assert.match(await page.inputValue('#kbText'),/关键假设/);
+  await page.waitForURL('**/#shimo');
+  await page.reload();
+  assert.match(await page.inputValue('#kbText'),/测试内容/);
   await page.keyboard.press('Escape');
   await page.locator('#newPdfFile').setInputFiles({name:'reader-test.pdf',mimeType:'application/pdf',buffer:fixture(30)});
   await page.waitForSelector('[data-page="2"][data-ready="true"]',{state:'attached'});

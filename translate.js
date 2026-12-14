@@ -22,7 +22,7 @@ const qwenEndpointReady=(async()=>{
  if(hash!=='feac74f836135d4d591773a0560b84d14dc85814c37e538923ffeb6ad5b9ca6e')return ''
  try{localStorage.setItem('guanlan-private-invite',id)}catch{}
  $('#deepOpen').textContent='千问翻译 · 试用'
- $('#aiStatus').textContent='送你 1 元翻译体验额度，同一公网 IP 共享，大家合计限 5 元。'
+ $('#aiStatus').textContent='开发者赠送了 1 元体验额度。'
  return 'https://'+id+'.cn-beijing.fcapp.run/translate'
 })().catch(()=>'')
 const personalApi=document.createElement('details')
@@ -80,7 +80,7 @@ async function translateInPlace(){
  if(!own&&!target){status.textContent='请打开朋友分享的体验链接，或在下方使用自己的 API。未发送原文。';return toast(status.textContent)}
  if(original.trim()&&!confirm('翻译成功后替换当前译文？'))return
  if(!own&&!acceptedTranslation){
-  acceptedTranslation=confirm('将选中的文字经观澜后台发送至阿里云百炼 Qwen3.8-Flash 翻译。仅记录公网 IP 摘要和用量，同一公网 IP 累计可用 1 元，所有人合计 5 元。不会上传 PDF 文件或笔记。本标签页后续翻译沿用此选择。继续吗？')
+  acceptedTranslation=confirm('将选中的文字经观澜后台发送至阿里云百炼 Qwen3.8-Flash 翻译。仅记录 IP 摘要和用量。不会上传 PDF 文件或笔记。本标签页后续翻译沿用此选择。继续吗？')
   if(!acceptedTranslation)return
  }
  activeTranslation?.abort()
@@ -99,11 +99,11 @@ async function translateInPlace(){
   if(!current())return
   if(!res.ok||!data.translated?.[0]){
    if(['IP_LIMIT','POOL_LIMIT'].includes(data.error))personalApi.open=true
-   status.textContent=({IP_LIMIT:'这个网络的 1 元体验额度已用完或不足以翻译本段。谢谢你来观澜读书，换用自己的 API 就能继续啦。',POOL_LIMIT:'大家共享的翻译额度暂时不足。你仍可使用自己的 API，阅读和笔记照常可用。',MONTH_LIMIT:'本月翻译额度已用完',DAY_LIMIT:'今日翻译额度已用完',RATE_LIMIT:'请求频繁，请稍后重试',PARTIAL:'译文不完整，请缩短选区',DISABLED:'千问后台尚未配置完成，未调用模型。',AUTH:'百炼密钥需要更新',DENIED:'请检查百炼模型权限及余额'})[data.error]||'翻译失败，请稍后重试'
+   status.textContent=({IP_LIMIT:'体验额度不足，可使用自己的 API。',POOL_LIMIT:'共享额度不足，可使用自己的 API。',MONTH_LIMIT:'本月翻译额度已用完',DAY_LIMIT:'今日翻译额度已用完',RATE_LIMIT:'请求频繁，请稍后重试',PARTIAL:'译文不完整，请缩短选区',DISABLED:'千问后台尚未配置完成，未调用模型。',AUTH:'百炼密钥需要更新',DENIED:'请检查百炼模型权限及余额'})[data.error]||'翻译失败，请稍后重试'
    return
   }
   output.value=data.translated[0]
-  status.textContent=Number.isFinite(data.remaining)?'可用额度约 ¥'+data.remaining.toFixed(4)+(data.remaining<=0.1?' · 快用完啦，随时可以切换到自己的 API。':' · 同一公网 IP 共享。'):'Qwen3.8-Flash · 请核对公式和术语'
+  status.textContent=Number.isFinite(data.remaining)?'可用额度约 ¥'+data.remaining.toFixed(4)+(data.remaining<=0.1?' · 余额较低':''):'Qwen3.8-Flash · 请核对公式和术语'
  }catch{if(current())status.textContent=own?'暂时连不上个人接口，请检查网络和服务商是否允许浏览器直连。':'暂时无法连接翻译服务，请稍后重试'}
  finally{if(activeTranslation===job){if(!current()&&status.textContent==='正在翻译…')status.textContent='内容已变化，已忽略旧译文';activeTranslation=null}}
 }
