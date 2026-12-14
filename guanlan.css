@@ -191,7 +191,7 @@ body.ink-writing> :not(#knowledgeBook):not(script):not(style){visibility:hidden}
 #knowledgeBook #kbSearch:focus,#knowledgeBook #kbTopic:focus{border-color:#416d5c}
 .ink-layout section{min-width:0;min-height:0;width:min(88%,890px);justify-self:center;display:flex;flex-direction:column;padding:clamp(34px,8vh,94px) 0 5vh}
 #knowledgeBook #kbTitle{font:600 clamp(26px,2.4vw,40px)/1.5 var(--serif);padding-bottom:16px;margin-bottom:22px;border-bottom:1px solid #36483922}
-#knowledgeBook #kbText{font:clamp(17px,1.18vw,20px)/2.1 var(--serif);letter-spacing:.025em;flex:1;resize:none;overflow:auto;padding-right:8px;background:transparent;text-shadow:0 0 5px #fff}
+#knowledgeBook #kbText{--rule:38px;font:clamp(17px,1.18vw,20px)/var(--rule) var(--serif);letter-spacing:.025em;flex:1;resize:none;overflow:auto;padding-right:8px;background:repeating-linear-gradient(to bottom,transparent 0 calc(var(--rule) - 1px),rgba(68,93,85,.18) calc(var(--rule) - 1px) var(--rule)) local;text-shadow:0 0 5px #fff}
 #knowledgeBook ::placeholder{color:#80897f}
 #knowledgeBook #kbIndex{display:none}
 @keyframes ink-arrive{from{opacity:.3;transform:translateY(5px)}to{opacity:1;transform:none}}
@@ -204,6 +204,7 @@ body.ink-writing> :not(#knowledgeBook):not(script):not(style){visibility:hidden}
  #knowledgeBook h2{font-size:21px}
  #knowledgeBook [role=status]{font-size:11px;max-width:30%}
  #knowledgeBook #kbIndex{display:block}
+ #knowledgeBook #kbText{--rule:35px}
  .ink-layout{grid-template-columns:1fr}
  #knowledgeBook aside{display:none;position:absolute;inset:56px 0 0;z-index:3;background:#f5f5eb}
  #knowledgeBook.index-open aside{display:flex;animation:ink-arrive .24s}

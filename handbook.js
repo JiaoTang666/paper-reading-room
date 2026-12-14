@@ -17,10 +17,17 @@
  const find=s=>book.querySelector(s),status=find('[role=status]'),search=find('#kbSearch'),menu=find('nav');
  const topic=find('#kbTopic'),title=find('#kbTitle'),text=find('#kbText');
  let items=[],current=null,raw=null,dirty=false;
+ // Match the unedited legacy sample, including copies restored from old backups.
+ function isSample(x){
+  return x?.topic==='图像分割'&&x.title==='从像素分类到实例分割 · 示例'&&
+   typeof x.text==='string'&&x.text.length===430&&
+   [...x.text].reduce((h,c)=>Math.imul(h^c.charCodeAt(0),16777619)>>>0,2166136261)===2010002907
+ }
  function read(){
   raw=localStorage.getItem(key);
   items=raw===null?[]:JSON.parse(raw);
   if(!Array.isArray(items))throw Error();
+  items=items.filter(x=>!isSample(x));
  }
  function persistNotes(){
   dirty=true;
@@ -45,12 +52,20 @@
   }
   if(!menu.childElementCount)menu.textContent=items.length?'没有匹配的笔记':'还没有笔记';
  }
+ const places=new Map()
+ function remember(){
+  if(current&&items.includes(current))places.set(current.id,[text.selectionStart,text.selectionEnd,text.scrollTop])
+ }
  function edit(item){
+  if(!book.hidden&&current!==item&&document.activeElement!==originFocus)remember()
   current=item||{id:makeId(),title:'',text:'',topic:''};
   toggleIndex(false);find('details').open=false;
   if(item)try{sessionStorage.setItem(key+'-last',item.id)}catch{}
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches)find('section').animate([{opacity:.5,transform:'translateY(4px)'},{opacity:1,transform:'none'}],{duration:260});
-  topic.value=item?.topic||'';title.value=item?.title||'';text.value=item?.text||'';text.scrollTop=0;list();
+  topic.value=item?.topic||'';title.value=item?.title||'';text.value=item?.text||'';
+  const [start,end,top]=places.get(current.id)||[0,0,0]
+  text.setSelectionRange(start,end);text.scrollTop=top;list();
+  if(!dirty)status.textContent=''
  }
  function change(){
   if(!items.includes(current))items.unshift(current);
@@ -60,6 +75,16 @@
  }
  for(const el of [topic,title,text])el.oninput=change;
  search.oninput=list;
+ title.onkeydown=e=>{
+  if(e.key==='Enter'&&!e.isComposing){e.preventDefault();text.focus()}
+ }
+ book.addEventListener('keydown',e=>{
+  if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){
+   e.preventDefault()
+   if(items.includes(current))persistNotes()
+  }
+  e.stopPropagation()
+ })
  const index=find('#kbIndex')
  function toggleIndex(value){book.classList.toggle('index-open',value);index.setAttribute('aria-expanded',String(value))}
  index.onclick=()=>toggleIndex(!book.classList.contains('index-open'))
@@ -80,7 +105,7 @@
  }
  function leave(){
   if(book.hidden)return
-  book.hidden=true;document.title=previousTitle;document.body.classList.remove('ink-writing')
+  remember();book.hidden=true;document.title=previousTitle;document.body.classList.remove('ink-writing')
   originFocus?.focus({preventScroll:true})
  }
  function back(){
@@ -90,7 +115,6 @@
  window.addEventListener('popstate',()=>location.hash==='#shimo'?show():leave())
  window.addEventListener('keydown',e=>{
   if(book.hidden||e.isComposing)return
-  if(e.key!=='Escape')return
   if(e.key==='Escape'){
    e.preventDefault();e.stopImmediatePropagation()
    if(find('details').open)find('details').open=false
@@ -112,17 +136,17 @@
  if(location.hash==='#shimo')show();
  find('#kbRemove').onclick=()=>{
   if(!confirm('确定删除当前笔记？'))return;
-  search.value='';items=items.filter(x=>x!==current);edit(items[0]);persistNotes();
+  places.delete(current.id);search.value='';items=items.filter(x=>x!==current);edit(items[0]);persistNotes();
  };
  find('#kbExport').onclick=()=>download('拾墨.json',JSON.stringify({format:key,items},null,2),'application/json');
- find('#kbMarkdown').onclick=()=>download('笔记.md','# '+title.value+'\n\n'+topic.value+'\n\n'+text.value,'text/markdown');
+ find('#kbMarkdown').onclick=()=>download((title.value.trim().replace(/[\\/:*?"<>|]/g,'_').slice(0,80)||'笔记')+'.md','# '+title.value+'\n\n'+topic.value+'\n\n'+text.value,'text/markdown');
  const file=find('[type=file]');find('#kbLoad').onclick=()=>file.click();
  file.onchange=async()=>{
   try{
    if(!file.files[0])return;
    const data=JSON.parse(await file.files[0].text());
    if(data.format!==key||!Array.isArray(data.items)||!data.items.every(x=>['topic','title','text'].every(k=>typeof x?.[k]==='string')))throw Error();
-   const added=data.items.filter(x=>!items.some(y=>x.topic===y.topic&&x.title===y.title&&x.text===y.text))
+   const added=data.items.filter(x=>!isSample(x)&&!items.some(y=>x.topic===y.topic&&x.title===y.title&&x.text===y.text))
     .map(({topic,title,text})=>({topic,title,text,id:makeId()}));
    if(!added.length){status.textContent='没有新内容';return}
    items.unshift(...added);edit(added[0]);persistNotes();

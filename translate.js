@@ -13,6 +13,7 @@ function setAiSource(text,page,anchor=null){
  return true;
 }
 let activeTranslation;
+let translationHint='选取英文片段，或提取当前页。'
 const qwenEndpointReady=(async()=>{
  let id=new URLSearchParams(location.hash.slice(1)).get('fc-test')
  if(!id)try{id=localStorage.getItem('guanlan-private-invite')}catch{}
@@ -22,7 +23,8 @@ const qwenEndpointReady=(async()=>{
  if(hash!=='feac74f836135d4d591773a0560b84d14dc85814c37e538923ffeb6ad5b9ca6e')return ''
  try{localStorage.setItem('guanlan-private-invite',id)}catch{}
  $('#deepOpen').textContent='千问翻译 · 试用'
- $('#aiStatus').textContent='开发者赠送了 1 元体验额度。'
+ translationHint='开发者Mr.JiaoTang赠送了 1 元体验额度。'
+ if(!$('#ownOn').checked)$('#aiStatus').textContent=translationHint
  return 'https://'+id+'.cn-beijing.fcapp.run/translate'
 })().catch(()=>'')
 const personalApi=document.createElement('details')
@@ -42,7 +44,7 @@ let acceptedTranslation=false
 function apiChanged(){
  activeTranslation?.abort();acceptedTranslation=false
  $('#deepOpen').textContent=$('#ownOn').checked?'个人 API 翻译':'千问翻译'
- $('#aiStatus').textContent=$('#ownOn').checked?'使用个人 API，不扣共享额度。':'选取英文片段，或提取当前页。'
+ $('#aiStatus').textContent=$('#ownOn').checked?'使用个人 API，不扣共享额度。':translationHint
 }
 personalApi.oninput=apiChanged
 $('#ownProvider').onchange=()=>{
@@ -143,7 +145,7 @@ $('#openReader').onclick=async()=>{
 };
 const beforeTranslationClose=closeReader;
 closeReader=function(){
- activeTranslation?.abort();activeTranslation=null;$('#aiStatus').textContent='选取英文片段，或提取当前页。';
+ activeTranslation?.abort();activeTranslation=null;$('#aiStatus').textContent=$('#ownOn').checked?'使用个人 API，不扣共享额度。':translationHint;
  $('#aiDialog').classList.add('hidden');document.body.classList.remove('focus-reading');beforeTranslationClose();
 };
 const beforeTranslationDelete=$('#deleteBtn').onclick;
