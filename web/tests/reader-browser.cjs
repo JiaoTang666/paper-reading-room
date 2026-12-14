@@ -77,7 +77,7 @@ async function run(){
    }
    return Promise.resolve(translateExcerpt('Two images / masks #1',1)).finally(()=>{window.fetch=original;window.confirm=priorConfirm})
   })
-  if(await page.evaluate(()=>!!qwenEndpoint)){
+  if(await page.evaluate(async()=>!!(await qwenEndpointReady))){
    assert.equal(await page.evaluate(()=>window.testSource),'Two images / masks #1')
    assert.equal(await page.inputValue('#aiResult'),'翻译测试')
   }else assert.match(await page.textContent('#aiStatus'),/未上线/)

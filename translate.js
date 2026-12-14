@@ -13,14 +13,25 @@ function setAiSource(text,page,anchor=null){
  return true;
 }
 let activeTranslation;
-const qwenEndpoint=''
+const qwenEndpointReady=(async()=>{
+ const id=new URLSearchParams(location.hash.slice(1)).get('fc-test')
+ if(!id||!/^[a-z0-9-]{10,63}$/.test(id)||!crypto.subtle)return ''
+ const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(id))
+ const hash=Array.from(new Uint8Array(bytes),b=>b.toString(16).padStart(2,'0')).join('')
+ if(hash!=='feac74f836135d4d591773a0560b84d14dc85814c37e538923ffeb6ad5b9ca6e')return ''
+ $('#deepOpen').textContent='千问翻译 · 试用'
+ $('#aiStatus').textContent='Qwen3.8-Flash · 试用按量计费，仅发送选中的文字。'
+ return 'https://'+id+'.cn-beijing.fcapp.run/translate'
+})().catch(()=>'')
 let acceptedTranslation=false
 async function translateInPlace(){
  const input=$('#aiSource'),output=$('#aiResult'),status=$('#aiStatus')
  const text=input.value.trim(),owner=selected,original=output.value
  if(!text)return toast('请先选择或粘贴原文')
  if(text.length>8000)return toast('请分段选取，每次最多 8000 字')
- if(!qwenEndpoint){status.textContent='千问服务尚未上线，未发送原文。';return toast(status.textContent)}
+ const target=await qwenEndpointReady
+ if(owner!==selected||text!==input.value.trim())return
+ if(!target){status.textContent='千问服务尚未上线，未发送原文。';return toast(status.textContent)}
  if(original.trim()&&!confirm('翻译成功后替换当前译文？'))return
  if(!acceptedTranslation){
   acceptedTranslation=confirm('将选中的文字经观澜后台发送至阿里云百炼 Qwen3.8-Flash 翻译。不会上传 PDF 文件或笔记。本标签页后续翻译沿用此选择。继续吗？')
@@ -32,7 +43,7 @@ async function translateInPlace(){
  const source=text.replace(/\u00ad\s*\n/g,'').replace(/([^\n])\n(?!\n)/g,'$1 ')
  const current=()=>!job.signal.aborted&&job===activeTranslation&&owner===selected&&text===input.value.trim()&&output.value===original
  try{
-  const res=await fetch(qwenEndpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({texts:[source]}),signal:AbortSignal.any([job.signal,AbortSignal.timeout(35000)])})
+  const res=await fetch(target,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({texts:[source]}),signal:AbortSignal.any([job.signal,AbortSignal.timeout(35000)])})
   const data=await res.json()
   if(!current())return
   if(!res.ok||!data.translated?.[0]){
