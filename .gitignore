@@ -16,3 +16,7 @@ desktop/build-output*/
 desktop/build-debug/
 desktop/release/
 *.spec
+
+node_modules/
+.wrangler/
+.dev.vars

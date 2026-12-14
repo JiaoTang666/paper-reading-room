@@ -1,0 +1,30 @@
+{
+  "private": true,
+  "name": "guanlan-lab",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "test": "node --test tests/*.test.mjs"
+  },
+  "dependencies": {
+    "@tiptap/core": "^3.35.2",
+    "@tiptap/extension-details": "^3.35.2",
+    "@tiptap/extension-drag-handle": "^3.35.2",
+    "@tiptap/extension-highlight": "^3.35.2",
+    "@tiptap/extension-image": "^3.35.2",
+    "@tiptap/extension-mathematics": "^3.35.2",
+    "@tiptap/extension-placeholder": "^3.35.2",
+    "@tiptap/extension-table": "^3.35.2",
+    "@tiptap/extension-text-style": "^3.35.2",
+    "@tiptap/markdown": "^3.35.2",
+    "@tiptap/pm": "^3.35.2",
+    "@tiptap/starter-kit": "^3.35.2",
+    "dompurify": "^3.5.1",
+    "esbuild": "^0.28.2",
+    "katex": "^0.18.10",
+    "lucide": "^1.91.0"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}

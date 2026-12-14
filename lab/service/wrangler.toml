@@ -1,0 +1,13 @@
+name = "guanlan-translate"
+main = "worker.js"
+compatibility_date = "2025-06-01"
+[vars]
+ORIGIN = "https://jiaotang666.github.io"
+[[durable_objects.bindings]]
+name = "BUDGET"
+class_name = "Budget"
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Budget"]
+[observability]
+enabled = false
