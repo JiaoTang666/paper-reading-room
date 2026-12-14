@@ -29,12 +29,20 @@
 
 打开 http://127.0.0.1:8080/lab/ 。浏览器回归使用独立的 Edge 测试上下文和合成 PDF，需已安装 Edge。论文测试仅在本地进行文本提取和占位符回环检查。
 
-## 翻译后台代码
+## 用 Qwen3.8-Flash 翻译论文
 
-默认构建时 GUANLAN_TRANSLATE_URL 为空。测试无须注册服务或填写密钥。使用 service/worker.js 与 service/wrangler.toml 的部署需要维护者另行开通 Cloudflare Workers 和 Azure Translator F0。未进行线上服务部署。
+在 Windows 上安装 Node.js 22 或更高版本。在 lab 目录打开 PowerShell，运行以下命令。
 
-- 在 Worker 的密钥存储中设置 AZURE_KEY、AZURE_REGION 和随机 SALT。在配置文件中核对 ORIGIN。只在受控试验中启用。
-- 匿名日额度按每日加盐的来源 IP 摘要计算。同一出口可能共享额度。所有用户合计每月最多预留 190 万个 UTF-16 码元，每个来源每天最多 5 万。UTC 切日，失败请求也计入预留。
-- POST /translate 只接收 {"texts":["English paragraph"]}，返回 {"translated":["中文段落"]}。最多 40 段、合计 8000 个 UTF-16 码元。应用不记录正文或译文。处理过程中 Cloudflare 和 Microsoft 会收到请求数据。
-- 维护者确认试验条件后将 GUANLAN_TRANSLATE_URL 设为已部署的 HTTPS 地址并重新构建。不要把任何服务密钥放进浏览器代码。默认构建保持禁用。
-- 正式开放前需用至少 10 篇不同方向的论文人工核查 100 段译文，单独记录术语、数值、否定、公式和图表引用错误。模拟接口测试不能证明真实翻译质量。
+```powershell
+.\start-qwen.ps1
+```
+
+按提示输入北京地域百炼密钥，保持终端开启，打开 http://127.0.0.1:18736/lab/ 。导入 PDF 后先试译一段，再按需翻译本页或全文。按 Ctrl+C 停止。脚本也支持读取 DASHSCOPE_API_KEY。使用业务空间专属地址时，可先将 GUANLAN_BAILIAN_BASE_URL 设置为北京地域 OpenAI 兼容 Base URL，结尾为 /compatible-mode/v1。
+
+本机网页与 GitHub Pages 的书库独立。需要迁移时先导出完整 ZIP。在本机确认翻译后，后端逐段向阿里云百炼发送原文，译文缓存在当前浏览器。按量计费请参阅[百炼价格表](https://help.aliyun.com/zh/model-studio/model-pricing)。
+
+### 试用限制与部署
+
+- 每次 POST /translate 接收一段英文，格式为 `{"texts":["English paragraph"]}`，返回 `{"translated":["中文段落"]}`。单段最多 8000 个 UTF-16 码元，最多输出 4096 Token。
+- 每次按原文字节数加 512 和四倍输出上限预留试用点数。单来源每天 15 万点，合计每月 30 万点，UTC 切日，失败也计入。点数仅用于限流，不代表实际账单。本机重启后计数重置。
+- 公共网页默认仅预览。受控部署需在 Worker 设置 DASHSCOPE_API_KEY 和随机 SALT，可选 BASE_URL。核对 ORIGIN，配置访问控制后用 GUANLAN_TRANSLATE_URL 指定 HTTPS 翻译地址并重新构建。跨域限制不能代替身份验证。Worker 使用 Durable Object 保存计数，Cloudflare 和阿里云会处理翻译请求。

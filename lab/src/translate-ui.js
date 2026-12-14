@@ -1,7 +1,7 @@
 import {get,put} from './store.js'
 import {el,btn} from './editor.js'
 import {splitPage,protect} from './paragraphs.js'
-const endpoint=__TRANSLATE_URL__
+const endpoint=location.origin==='http://127.0.0.1:18736'?'/translate':__TRANSLATE_URL__
 const samples=[
  ['We evaluate the model on three benchmarks.','我们在三个基准数据集上评估了该模型。'],
  ['The improvement is not statistically significant.','这一提升在统计上并不显著。'],
@@ -15,7 +15,7 @@ export function translation(){
  const cancel=btn('暂停',()=>{job?.abort();cancel.hidden=true})
  let job,serial=0,consent=false,paused=0
  const inflight=new Map();let terms=[];try{const saved=JSON.parse(localStorage.getItem('gl-terms'));if(Array.isArray(saved))terms=saved.filter(t=>typeof t==='string'&&t)}catch{}
- const describe=endpoint?'仅发送所选英文文本至 Azure 翻译，结果缓存在本机。':'试用版 · 翻译服务未接通。可预览分段和固定示例，论文不会发送。'
+ const describe=endpoint?'仅发送所选英文文本至 阿里云百炼 Qwen3.8-Flash，结果缓存在本机。':'试用版 · 翻译服务未接通。可预览分段和固定示例，论文不会发送。'
  status.textContent=describe
  area.append(heading,progress,list);body.prepend(area)
  popup.append(label,btn('关闭',()=>{popup.hidden=true;if(job?.kind==='excerpt')job.abort()}),result,controls)
@@ -33,11 +33,11 @@ export function translation(){
  }
  function allow(){
   if(!endpoint)return false
-  if(!consent)consent=confirm('观澜会把本次选择的英文文本通过翻译后台发送至 Microsoft Azure。整篇翻译会逐页发送正文。PDF 文件与笔记留在本机。本标签页后续翻译沿用此选择。继续吗？')
+  if(!consent)consent=confirm('观澜会把本次选择的英文文本通过翻译后台发送至 阿里云百炼 Qwen3.8-Flash，按量计费。整篇翻译会逐页发送正文。PDF 文件与笔记留在本机。本标签页后续翻译沿用此选择。继续吗？')
   return consent
  }
  async function request(text,signal){
-  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('azure-en-zh-v1:'+JSON.stringify(terms)+':'+text))
+  const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode('qwen3.8-flash-en-zh-v1:'+JSON.stringify(terms)+':'+text))
   const key=Array.from(new Uint8Array(bytes)).join('-')
   const cached=await get('translations',key)
   if(cached)return cached
@@ -50,7 +50,7 @@ export function translation(){
   const {source,decode}=protect(text,terms)
   const res=await fetch(endpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',signal:AbortSignal.any([signal,AbortSignal.timeout(35000)]),headers:{'Content-Type':'application/json'},body:JSON.stringify({texts:[source]})})
   const data=await res.json()
-  if(!res.ok||!data.translated?.[0])throw Error(({MONTH_LIMIT:'本月试用额度已用完',DAY_LIMIT:'今日试用额度已用完',RATE_LIMIT:'服务繁忙，请稍后重试'})[data.error]||'翻译服务未就绪，请稍后重试')
+  if(!res.ok||!data.translated?.[0])throw Error(({AUTH:'百炼密钥无效，请在后台更新',DENIED:'请核对百炼模型权限和余额',MODEL:'请检查北京地域的模型与接口',PARTIAL:'译文不完整，请缩小选区重试',MONTH_LIMIT:'本月试用额度已用完',DAY_LIMIT:'今日试用额度已用完',RATE_LIMIT:'服务繁忙，请稍后重试'})[data.error]||'翻译服务未就绪，请稍后重试')
   const zh=decode(data.translated[0]);await put('translations',key,zh).catch(()=>{});return zh
   })()
   inflight.set(key,{signal,promise})

@@ -12,9 +12,9 @@ const patch={
  'reading-session.js':s=>edit(s,'version:1,pdfSha256:readingFingerprint,...point','version:1,chapter:window.labChapter?.(point.page)||"",pdfSha256:readingFingerprint,...point'),
  'app.js':s=>edit(s.replace('function persist(){','let labLast;try{labLast=localStorage.getItem(KEY)}catch{}function persist(){if(!saveError&&localStorage.getItem(KEY)!==labLast){$("#saveState").textContent="其他窗口已更改书架，请先导出当前笔记";return false}').replace('localStorage.setItem(KEY,JSON.stringify(papers));','const raw=JSON.stringify(papers);localStorage.setItem(KEY,raw);labLast=raw;'),'p.updated=Date.now();persist();render()}','p.updated=Date.now();persist();if(!document.body.classList.contains("focus-reading"))render()}'),
  'workbench.js':s=>edit(s,'  openSettings,','  startPaper,openDetails,returnToShelf,openSettings,'),
- 'reading-notes.js':s=>s.replace("type:'便签',page:String(draft.page)","type:'便签',...window.labNoteData(draft.page),page:String(draft.page)").replaceAll('DeepL 翻译 ↗','翻译').replace('data-selection-action="excerpt">摘录','data-selection-action="excerpt">摘录').replace('data-selection-action="note">便签','data-selection-action="note">批注'),
+ 'reading-notes.js':s=>s.replace("type:'便签',page:String(draft.page)","type:'便签',...window.labNoteData(draft.page),page:String(draft.page)").replace('data-selection-action="excerpt">摘录','data-selection-action="excerpt">摘录').replace('data-selection-action="note">便签','data-selection-action="note">批注'),
  'reader.js':s=>s.replace("'./vendor/","'../vendor/"),
- 'translate.js':s=>edit(s,/function openDeepL\(\)[\s\S]*?(?=\$\('#translatePage'\))/,source('lab/src/translation-hook.js')+'\n'),
+ 'translate.js':s=>edit(s,/const qwenEndpoint[\s\S]*?(?=\$\('#translatePage'\))/,source('lab/src/translation-hook.js')+'\n'),
  'full-backup.js':s=>{
   s=s.replace('请选择纸间导出的原始完整备份 ZIP','请选择观澜导出的完整备份 ZIP').replace(' 个 PDF。\\n\\n将作为新副本导入',' 个 PDF。知识簿会按副本恢复。\\n\\n将作为新副本导入')
   s=edit(s,' const manifest={', " const notebook=await window.studyBook.snapshot();const extra=fflate.strToU8(JSON.stringify(notebook));total+=extra.length;archive['knowledge.json']=extra;\n const manifest={")
@@ -43,7 +43,7 @@ let html=source('index.html').replace('观澜 · 论文阅读笔记','观澜 · 
  .replace('<link rel="stylesheet" href="./','<link rel="stylesheet" href="./')
  .replace(/href="\.\/([^"?]+\.css)(?:\?[^"]*)?"/g,(_,f)=>'href="../'+f+'?v='+hash('../'+f)+'"')
  .replace('</head>','<link rel="stylesheet" href="studio.css?v='+hash('studio.css')+'"></head>')
- .replace('点击后将原文带到 DeepL 网页。译文需复制回来。','选取英文片段，或提取当前页。').replace('用 DeepL 翻译 ↗','翻译成中文').replace('粘贴译文，也可以直接写下你的理解','译文会显示在这里')
+ .replace('千问翻译','翻译成中文')
 for(const [tag,file] of [...html.matchAll(/<script src="\.\/([^"?]+)(?:\?[^"]*)?"><\/script>/g)]){
  if(file==='handbook.js'){html=html.replace(tag,'<script src="studio.js?v='+hash('studio.js')+'"></script>');continue}
  if(!patch[file]){html=html.replace(tag,'<script src="../'+file+'?v='+hash('../'+file)+'"></script>');continue}

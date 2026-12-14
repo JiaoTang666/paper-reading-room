@@ -68,14 +68,19 @@ async function run(){
   assert.match(await page.inputValue('#kbText'),/颜色回归/);
   await page.keyboard.press('Escape');
   await page.evaluate(()=>{
-   const click=HTMLAnchorElement.prototype.click;
-   HTMLAnchorElement.prototype.click=function(){
-    if(this.hostname==='www.deepl.com'){window.testHref=this.href;return}
-    return click.call(this);
-   };
-   translateExcerpt('Two images / masks #1',1);
-  });
-  assert.equal(await page.evaluate(()=>decodeURIComponent(new URL(testHref).hash)),'#en/zh/Two images / masks #1');
+   const priorConfirm=window.confirm
+   window.confirm=()=>true
+   const original=window.fetch
+   window.fetch=async(url,init)=>{
+    window.testSource=JSON.parse(init.body).texts[0]
+    return Response.json({translated:['翻译测试']})
+   }
+   return Promise.resolve(translateExcerpt('Two images / masks #1',1)).finally(()=>{window.fetch=original;window.confirm=priorConfirm})
+  })
+  if(await page.evaluate(()=>!!qwenEndpoint)){
+   assert.equal(await page.evaluate(()=>window.testSource),'Two images / masks #1')
+   assert.equal(await page.inputValue('#aiResult'),'翻译测试')
+  }else assert.match(await page.textContent('#aiStatus'),/未上线/)
   await page.fill('#aiResult','译文测试');
   await page.click('#aiSave');
   assert(await page.evaluate(()=>getPaper().cards.some(c=>c.thought==='译文测试')));

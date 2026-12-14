@@ -1,5 +1,5 @@
 'use strict';
-// Translation runs on the external site only after a deliberate click.
+// The provider credential stays on the translation server.
 let excerptOwner=null,excerptPage=null,excerptAnchor=null;
 function setAiSource(text,page,anchor=null){
  if(!text?.trim()){toast('请先选择文字');return}
@@ -7,25 +7,48 @@ function setAiSource(text,page,anchor=null){
  const input=$('#aiSource'),result=$('#aiResult');
  if(input.value!==text||excerptPage!==page){
   if(result.value.trim()&&!confirm('切换原文将清空尚未保存的译文，继续吗？'))return;
-  result.value='';
+  activeTranslation?.abort();result.value='';
  }
  input.value=text;excerptPage=page;excerptAnchor=anchor?.quote===text.trim()?anchor:null;
  return true;
 }
-function openDeepL(){
- const text=$('#aiSource').value.trim();
- if(!text){$('#aiSource').focus();toast('请选择或粘贴原文');return}
- const clean=text.replace(/\u00ad\s*\n/g,'').replace(/([a-z])-[ \t]*\n[ \t]*([a-z])/g,'$1-$2')
-  .replace(/([^\n])\n(?!\n)/g,'$1 ');
- const link=document.createElement('a');
- link.href='https://www.deepl.com/translator#en/zh/'+encodeURIComponent(clean.toWellFormed?.()??clean);
- link.target='_blank';link.rel='noopener noreferrer';link.click();
+let activeTranslation;
+const qwenEndpoint=''
+let acceptedTranslation=false
+async function translateInPlace(){
+ const input=$('#aiSource'),output=$('#aiResult'),status=$('#aiStatus')
+ const text=input.value.trim(),owner=selected,original=output.value
+ if(!text)return toast('请先选择或粘贴原文')
+ if(text.length>8000)return toast('请分段选取，每次最多 8000 字')
+ if(!qwenEndpoint){status.textContent='千问服务尚未上线，未发送原文。';return toast(status.textContent)}
+ if(original.trim()&&!confirm('翻译成功后替换当前译文？'))return
+ if(!acceptedTranslation){
+  acceptedTranslation=confirm('将选中的文字经观澜后台发送至阿里云百炼 Qwen3.8-Flash 翻译。不会上传 PDF 文件或笔记。本标签页后续翻译沿用此选择。继续吗？')
+  if(!acceptedTranslation)return
+ }
+ activeTranslation?.abort()
+ const job=activeTranslation=new AbortController()
+ status.textContent='千问正在翻译…'
+ const source=text.replace(/\u00ad\s*\n/g,'').replace(/([^\n])\n(?!\n)/g,'$1 ')
+ const current=()=>!job.signal.aborted&&job===activeTranslation&&owner===selected&&text===input.value.trim()&&output.value===original
+ try{
+  const res=await fetch(qwenEndpoint,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({texts:[source]}),signal:AbortSignal.any([job.signal,AbortSignal.timeout(35000)])})
+  const data=await res.json()
+  if(!current())return
+  if(!res.ok||!data.translated?.[0]){
+   status.textContent=({MONTH_LIMIT:'本月翻译额度已用完',DAY_LIMIT:'今日翻译额度已用完',RATE_LIMIT:'请求频繁，请稍后重试',PARTIAL:'译文不完整，请缩短选区',DISABLED:'千问后台尚未配置完成，未调用模型。',AUTH:'百炼密钥需要更新',DENIED:'请检查百炼模型权限及余额'})[data.error]||'翻译失败，请稍后重试'
+   return
+  }
+  output.value=data.translated[0]
+  status.textContent='Qwen3.8-Flash · 请核对公式和术语'
+ }catch{if(current())status.textContent='暂时无法连接翻译服务，请稍后重试'}
+ finally{if(activeTranslation===job){if(!current()&&status.textContent==='千问正在翻译…')status.textContent='内容已变化，已忽略旧译文';activeTranslation=null}}
 }
 function translateExcerpt(text,page,anchor){
- if(setAiSource(text,page,anchor))openDeepL();
+ if(setAiSource(text,page,anchor))return translateInPlace()
 }
-$('#deepOpen').onclick=openDeepL;
-$('#aiOpen').lastChild.nodeValue='DeepL 翻译 ↗';
+$('#deepOpen').onclick=translateInPlace
+$('#aiOpen').lastChild.nodeValue='翻译选区'
 $('#aiOpen').onmousedown=e=>e.preventDefault();
 $('#aiOpen').onclick=()=>{
  const selection=getPdfSelection();
@@ -43,7 +66,7 @@ $('#translatePage').onclick=async()=>{
   setAiSource(text,page);
  }catch{toast('提取失败，请改用选区')}
 };
-$('#aiSource').oninput=()=>{excerptAnchor=null;excerptPage=null};
+$('#aiSource').oninput=()=>{activeTranslation?.abort();excerptAnchor=null;excerptPage=null};
 const beforeTranslationReader=$('#openReader').onclick;
 $('#openReader').onclick=async()=>{
  const id=selected;
@@ -57,6 +80,7 @@ $('#openReader').onclick=async()=>{
 };
 const beforeTranslationClose=closeReader;
 closeReader=function(){
+ activeTranslation?.abort();activeTranslation=null;$('#aiStatus').textContent='选取英文片段，或提取当前页。';
  $('#aiDialog').classList.add('hidden');document.body.classList.remove('focus-reading');beforeTranslationClose();
 };
 const beforeTranslationDelete=$('#deleteBtn').onclick;
