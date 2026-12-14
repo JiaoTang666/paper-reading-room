@@ -1,8 +1,10 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {handler} from '../service/fc.mjs'
+import {makeHandler} from '../service/fc.mjs'
 
 test('FC HTTP event, consent gate, CORS and Base64',async()=>{
+ let content=Buffer.alloc(0)
+ const handler=makeHandler(()=>({get:async()=>({content}),append:async(_,b)=>{content=Buffer.concat([content,b])}}))
  const event={rawPath:'/translate',headers:{origin:'https://jiaotang666.github.io','content-type':'application/json'},
   requestContext:{http:{method:'POST',sourceIp:'192.0.2.1'}},body:JSON.stringify({texts:['Sample']})}
  const call=()=>handler(Buffer.from(JSON.stringify(event)))
@@ -31,7 +33,7 @@ test('FC HTTP event, consent gate, CORS and Base64',async()=>{
   for(const b of [false,true]){
    event.isBase64Encoded=b
    if(b)event.body=Buffer.from(event.body).toString('base64')
-   assert.deepEqual(JSON.parse((await call()).body),{translated:['示例']})
+   assert.deepEqual(JSON.parse((await call()).body).translated,['示例'])
   }
   assert.equal(calls,2)
  }finally{

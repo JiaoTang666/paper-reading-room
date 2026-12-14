@@ -80,7 +80,23 @@ async function run(){
   if(await page.evaluate(async()=>!!(await qwenEndpointReady))){
    assert.equal(await page.evaluate(()=>window.testSource),'Two images / masks #1')
    assert.equal(await page.inputValue('#aiResult'),'翻译测试')
-  }else assert.match(await page.textContent('#aiStatus'),/未上线/)
+  }else assert.match(await page.textContent('#aiStatus'),/体验链接/)
+  await page.evaluate(async()=>{
+   const fetchBefore=window.fetch,confirmBefore=window.confirm
+   try{
+    window.confirm=()=>true
+    window.fetch=async(url,init)=>{
+     if(url.hostname!=='dashscope.aliyuncs.com'||init.headers.Authorization!=='Bearer dummy')throw Error('wrong destination')
+     return Response.json({choices:[{finish_reason:'stop',message:{content:'个人译文'}}]})
+    }
+    const input=document.querySelector('#ownKey')
+    input.value='dummy';input.dispatchEvent(new Event('input',{bubbles:true}))
+    await translateInPlace()
+   }finally{window.fetch=fetchBefore;window.confirm=confirmBefore}
+  })
+  assert.equal(await page.inputValue('#aiResult'),'个人译文')
+  await page.evaluate(()=>document.querySelector('#ownClear').click())
+  assert.equal(await page.inputValue('#ownKey'),'')
   await page.fill('#aiResult','译文测试');
   await page.click('#aiSave');
   assert(await page.evaluate(()=>getPaper().cards.some(c=>c.thought==='译文测试')));

@@ -1,18 +1,9 @@
-import app,{limits} from './worker.js'
-import {randomUUID} from 'node:crypto'
-
-// Local throttling only. State is scoped to a warm FC instance.
-const salt=randomUUID()
-let totals
-const quota={idFromName:name=>name,get:()=>({
- async fetch(_,init){
-  const {client,count}=JSON.parse(init.body)
-  const result=limits(totals,new Date().toISOString().slice(0,10),client,count)
-  if(result.state)totals=result.state
-  return Response.json({error:result.error||null})
- }
-})}
-export async function handler(event){
+import app from './worker.js'
+import OSS from 'ali-oss'
+import {ledger} from './ledger.mjs'
+import {isIP} from 'node:net'
+export function makeHandler(connect){
+return async function handler(event,context){
  try{
   const data=Buffer.isBuffer(event)||typeof event==='string'?JSON.parse(event.toString()):event
   const http=data.requestContext.http
@@ -27,7 +18,10 @@ export async function handler(event){
    ORIGIN:process.env.GUANLAN_ORIGIN||'https://jiaotang666.github.io',
    DASHSCOPE_API_KEY:process.env.GUANLAN_TRIAL==='enabled'?process.env.DASHSCOPE_API_KEY:undefined,
    BASE_URL:process.env.GUANLAN_BAILIAN_BASE_URL?.trim().replace(/\/$/,''),
-   SALT:salt,BUDGET:quota
+   reserve:(input,output)=>{
+    if(!isIP(http.sourceIp))throw Error('ip')
+    return ledger(connect(context),http.sourceIp)(input,output)
+   }
   })
   // FC's default HTTP domain adds CORS headers even with trigger CORS disabled.
   // Keep the worker origin check, but avoid two Access-Control-Allow-Origin values.
@@ -35,3 +29,9 @@ export async function handler(event){
   return {statusCode:reply.status,headers:headersOut,body:await reply.text(),isBase64Encoded:false}
  }catch{return {statusCode:400,body:'{"error":"FORMAT"}'}}
 }
+}
+export const handler=makeHandler(context=>{
+ const c=context.credentials
+ return new OSS({region:'oss-cn-beijing',bucket:'guanlan-usage-0ecac8e-bj',internal:true,secure:true,authorizationV4:true,
+ accessKeyId:c.accessKeyId,accessKeySecret:c.accessKeySecret,stsToken:c.securityToken,timeout:5000,retryMax:0})
+})

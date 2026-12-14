@@ -28,7 +28,7 @@ export default {
   const send=(data,status=200)=>Response.json(data,{status,headers:headers(origin)})
   if(req.method==='OPTIONS')return new Response(null,{headers:headers(origin),status:204})
   if(req.method!=='POST'||!req.headers.get('content-type')?.startsWith('application/json'))return send({error:'FORMAT'},400)
-  if(!env.DASHSCOPE_API_KEY||!/^https:\/\/(?:dashscope\.aliyuncs\.com|llm-[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com)\/compatible-mode\/v1$/.test(env.BASE_URL||'https://dashscope.aliyuncs.com/compatible-mode/v1')||!env.SALT||!env.BUDGET)return send({error:'DISABLED'},503)
+  if(!env.DASHSCOPE_API_KEY||!/^https:\/\/(?:dashscope\.aliyuncs\.com|llm-[a-z0-9-]+\.cn-beijing\.maas\.aliyuncs\.com)\/compatible-mode\/v1$/.test(env.BASE_URL||'https://dashscope.aliyuncs.com/compatible-mode/v1')||(!env.reserve&&(!env.SALT||!env.BUDGET)))return send({error:'DISABLED'},503)
   if(Number(req.headers.get('content-length'))>60000)return send({error:'SIZE'},413)
   try{
    let data
@@ -45,6 +45,12 @@ export default {
    // Reserve an intentionally high input estimate and the entire output allowance.
    const max_tokens=Math.min(4096,256+text.length)
    const count=new TextEncoder().encode(text).length+512+max_tokens*4
+   let ticket,remaining
+   if(env.reserve){
+    ticket=await env.reserve(new TextEncoder().encode(text).length+512,max_tokens)
+    remaining=ticket.remaining
+    if(ticket.error)return send({error:ticket.error,remaining},429)
+   }else{
    const raw=env.SALT+'|'+new Date().toISOString().slice(0,10)+'|'+(req.headers.get('CF-Connecting-IP')||'unknown')
    const hash=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(raw))
    const client=Array.from(new Uint8Array(hash).slice(0,12),b=>b.toString(16).padStart(2,'0')).join('')
@@ -53,6 +59,7 @@ export default {
    if(!result.ok)return send({error:'UNAVAILABLE'},503)
    const {error}=await result.json()
    if(error!==null)return send({error:error||'UNAVAILABLE'},429)
+   }
    const base=env.BASE_URL||'https://dashscope.aliyuncs.com/compatible-mode/v1'
    const response=await fetch(base+'/chat/completions',{
     method:'POST',headers:{Authorization:'Bearer '+env.DASHSCOPE_API_KEY,'Content-Type':'application/json'},
@@ -63,13 +70,16 @@ export default {
     ]})
    })
    if(!response.ok){
+    if(ticket)await ticket.settle({prompt_tokens:0,completion_tokens:0}).catch(()=>{})
     const code=({401:'AUTH',403:'DENIED',404:'MODEL',429:'RATE_LIMIT'})[response.status]||'PROVIDER'
     return send({error:code},response.status===429?429:502)
    }
-   const choice=(await response.json()).choices?.[0]
+   const payload=await response.json()
+   if(ticket)remaining=await ticket.settle(payload.usage).catch(()=>remaining)
+   const choice=payload.choices?.[0]
    const zh=choice?.message?.content
    if(choice?.finish_reason!=='stop'||typeof zh!=='string'||!zh.trim())return send({error:'PARTIAL'},502)
-   return send({translated:[zh.trim()]})
+   return send({translated:[zh.trim()],remaining})
   }catch{return send({error:'UNAVAILABLE'},503)}
  }
 }
