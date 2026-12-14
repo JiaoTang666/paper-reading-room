@@ -1,0 +1,117 @@
+html.wb[data-appearance=study]{
+ --wb-ink:#29221d;--wb-muted:#6c6157;--wb-accent:#962f20;--wb-dark:#802217;--wb-focus:#ae452b;
+ --wb-page:#fbf8f2;--wb-surface:#fffdf9;--wb-paper:#faf5ee;--wb-tint:#f6e7da;
+ --wb-border:#e4d9cc;--wb-divider:#eee6db;--wb-radius:5px;--wb-control:5px;--wb-shadow:none;
+ --ink:var(--wb-ink);--accent:var(--wb-accent);--green:var(--wb-accent);
+}
+html.wb{--wb-shelf-width:1750px;--wb-shelf-gutter:4vw;--serif:Georgia,"Songti SC","SimSun",serif;--wb-reader-inset:5px;--wb-reader-gap:5px}
+html.wb body:not(.focus-reading) .page{padding-top:0}
+html.wb .topbar{background:var(--wb-page);border:none}
+html.wb .topbar .brandmark,.wb-resume-icon,.wb-empty>svg{display:none}
+html.wb .topbar .brand b,.gl-logo{font:700 36px/1.3 KaiTi,STKaiti,serif;color:var(--wb-ink);white-space:nowrap}
+.gl-logo{font-size:25px}
+.brand b:after,.gl-logo:after,.gl-verse:after{content:"澜";display:inline-block;color:#ae3726;border:1px solid;border-radius:2px;font:12px/1.1 KaiTi,serif;padding:1px;margin:0 0 0 6px;vertical-align:middle}
+.gl-verse{position:absolute;writing-mode:vertical-rl;left:57%;top:12%;font:21px/1.55 KaiTi,serif;letter-spacing:4px;color:#352c25}
+.gl-verse:after{margin:4px 0;letter-spacing:0}
+html.wb .topbar .wb-library-nav{margin-right:auto;margin-left:2vw;gap:18px}
+.wb .topbar .wb-library-nav .navitem{font:600 17px var(--serif);background:none;border-radius:0;border:0;border-bottom:2px solid transparent}
+.wb .topbar .wb-library-nav .navitem.active{border-color:var(--wb-accent)}
+.wb .topbar .wb-library-nav svg{display:none}
+html.wb .wb-resume,html.wb .wb-empty{
+ position:relative;isolation:isolate;min-height:clamp(255px,22vw,410px);color:#2b231c;
+ padding:2vw 45% 2vw 0;justify-items:start;text-align:left;align-content:center;
+ background:none;border:none;box-shadow:none;margin-bottom:12px
+}
+.wb-resume{flex-direction:column;align-items:flex-start;justify-content:center}
+.wb-resume-content{flex:none;width:100%}
+.wb-resume:before,.wb-empty:before{
+ content:"";position:absolute;inset:0 calc(-1 * var(--wb-shelf-gutter) + 2px);z-index:-1;
+ background:linear-gradient(90deg,#fbf8f2ed,transparent 65%),url(guanlan.png) calc(50% + var(--drift,0px)) 54%/104% auto no-repeat;
+ mask-image:linear-gradient(transparent,#000 12%,#000 82%,transparent);
+ transition:background-position 1.3s ease-out
+}
+.wb-resume h1,.wb-empty h1{font:600 clamp(24px,2.48vw,46px)/1.12 var(--serif);margin:14px 0;letter-spacing:-.022em}
+.wb-resume p{color:#554539;font:16px var(--serif)}
+.wb-label{font:600 17px var(--serif);color:#932e1c}
+html.wb .wb-resume button.primary{background:var(--wb-accent);color:white;padding:11px 24px;font:600 16px var(--serif)}
+html.wb .workspace:not(.reading-mode)>.library{background:transparent;border:0}
+html.wb .library .section-head h2{font:700 27px var(--serif)}
+html.wb .library #list .wb-paper-title{font:600 18px/1.4 var(--serif)}
+html.wb .library #list .paper{transition:background .2s ease; background:transparent}
+html.wb .library #list .paper:hover{background:var(--wb-tint)}
+html.wb .library .wb-paper-icon{color:var(--wb-accent);background:var(--wb-tint)}
+html.wb #wbReadingHeader{background:linear-gradient(90deg,var(--wb-surface) 37%,#fffcf5bf,var(--wb-surface) 93%),url(guanlan.png) 80% 50%/65% auto no-repeat}
+html.wb #wbReadingHeader h2{font:600 17px var(--serif)}
+.gl-modes,.gl-bar{display:flex;align-items:center;gap:6px}
+.gl-btn{font:600 15px var(--serif);color:var(--wb-muted);background:transparent;border:0;border-radius:0;padding:8px 6px;white-space:nowrap;border-bottom:2px solid transparent}
+.gl-btn:hover,.gl-btn[aria-pressed=true]{color:var(--wb-accent);border-color:currentColor}
+.gl-bar,.gl-grip,.gl-output,.gl-modes button:last-child,.gl-paired .wb-panel-picker{display:none}
+.gl-paired .gl-modes button:last-child{display:block}
+html.wb #workbenchNotes .detail-header h2{font:700 22px var(--serif)}
+html.wb #workbenchNotes [data-pane=notes] .field:has([name=freeNote],[name=highlight])>span{font:600 17px var(--serif);color:var(--wb-accent)}
+html.wb #workbenchNotes :is([name=freeNote],[name=highlight],.note-color-mirror){font-family:var(--serif);font-size:16px;line-height:2}
+html.wb #workbenchNotes :is([name=freeNote],[name=highlight]){border:1px solid transparent;border-top-color:var(--wb-border);border-radius:0}
+html.wb #workbenchNotes .note-color-wrap:has([name=freeNote],[name=highlight]) :is(.note-color-mirror,textarea){background-image:repeating-linear-gradient(transparent 0 31px,var(--wb-divider) 31px 32px);background-position:0 10px}
+html.wb #workbenchNotes .note-color-wrap.has-colors>textarea{background:transparent!important}
+html.wb body.focus-reading #workspace.gl-dual{
+ display:grid!important;height:var(--wb-reader-height);grid-template-columns:repeat(2,minmax(0,1fr))!important;
+ grid-template-rows:minmax(0,1fr) min(var(--drawer,32dvh),58%)!important;gap:5px!important
+}
+html.wb body.focus-reading #workspace.gl-dual.gl-fold{grid-template-rows:100% 0!important;row-gap:0!important}
+html.wb body.focus-reading #workspace.gl-dual>:is(#reader,#aiDialog,#workbenchNotes){
+ display:flex!important;flex-direction:column;position:relative!important;inset:auto!important;
+ min-height:0!important;height:100%!important;width:100%!important;max-width:none!important;overflow:hidden;grid-area:1/1!important
+}
+html.wb body.focus-reading #workspace.gl-dual>#aiDialog{grid-area:1/2!important}
+html.wb body.focus-reading #workspace.gl-dual>#workbenchNotes{grid-area:2/1/3/-1!important}
+html.wb body.focus-reading #workspace.gl-dual.gl-fold>#workbenchNotes,
+.gl-dual .reading-splitter,.gl-dual .wb-overlay-actions,.gl-dual:not(.gl-tools) #aiDialog :is(.dialog-head,.ai-body){display:none!important}
+.gl-dual .gl-bar{display:flex;padding:3px 12px;border-bottom:1px solid var(--wb-divider);flex-wrap:wrap}
+.gl-bar span{font:600 16px var(--serif);margin-right:auto}
+.gl-bar button{font-size:13px}
+.gl-dual:not(.gl-tools) .gl-output{display:block;position:relative;flex:1;overflow:auto;min-height:0;background:var(--wb-paper);padding:10px;overflow-anchor:none}
+.gl-page{aspect-ratio:var(--ratio, .72);background:white;margin-bottom:12px;box-shadow:0 1px 5px #30221019}
+.gl-page canvas{display:block;width:100%;height:auto}
+.gl-dual .gl-grip{display:grid;place-items:center;flex:none;height:14px;cursor:ns-resize;touch-action:none}
+.gl-grip:before{content:"";height:4px;width:52px;background:var(--wb-border);border-radius:8px}
+.gl-grip:hover:before{background:var(--wb-accent)}
+.gl-dual #editor{min-height:0;overflow:auto;flex:1}
+.gl-dual #editor [data-pane=notes]:not(.hidden){display:grid;grid-template-columns:1fr 1fr;gap:12px 30px}
+.gl-dual #editor [data-pane=notes]>*{grid-column:1/-1}
+.gl-dual #editor [data-pane=notes]>.field:has([name=freeNote],[name=highlight]){grid-column:auto;margin:0}
+.gl-dual #editor [data-pane=notes]>.field:has([name=highlight]){grid-row:1;grid-column:2}
+@media(max-width:959px),(max-height:579px){.gl-modes,.gl-logo{display:none}}
+@media(max-width:760px){
+ html.wb .wb-resume,html.wb .wb-empty{padding:22px 5px 80px;min-height:230px;gap:9px}
+ .wb-resume:before,.wb-empty:before{background-size:100% 100%,cover;background-position:center,70% center;opacity:.55}
+ .gl-verse{display:none}
+ html.wb .topbar .brand b{font-size:21px}.brand b:after{display:none}
+ html.wb #wbReadingHeader h2{font-size:13px}
+ html.wb .library #list .wb-paper-title{font-size:15px}
+}
+@media(prefers-reduced-motion:no-preference){
+ .gl-dual #workbenchNotes,.gl-dual .gl-output,.wb-resume-content,.gl-dual .gl-bar{animation:gl-enter .28s ease-out}
+ .wb-resume button:hover{transform:translateY(-2px)}
+ .gl-btn,.wb-resume button{transition:color .18s,border-color .18s,transform .2s}
+ @keyframes gl-enter{from{opacity:0;transform:translateY(7px)}}
+}
+@media(prefers-reduced-motion:reduce){.wb-resume:before,.wb-empty:before{transition:none}}
+.gl-dual #aiDialog .ai-body{flex:1;min-height:0;overflow:auto}
+.gl-dual #aiDialog .gl-bar{flex:none;position:sticky;top:0;z-index:3;background:var(--wb-surface)}
+html.wb .library #listTitle{font:700 26px var(--serif)}
+html.wb .wb-shelf-tools .search-wrap{max-width:540px}
+html.wb .wb-shelf-tools{justify-content:space-between}
+html.wb .gl-paired .gl-modes button:last-child{font:13px sans-serif;border:1px solid var(--wb-border);border-radius:5px}
+html.wb .gl-dual .gl-grip{cursor:ns-resize}
+html.wb .gl-dual #editor .detail-header{padding-block:4px}
+html.wb .gl-dual #editor .edit-body{padding-top:6px}
+@media(max-width:1100px){
+ html.wb body.focus-reading #workspace.gl-dual>#workbenchNotes{transform:none!important;visibility:visible!important;pointer-events:auto!important}
+}
+.gl-entry{display:grid;gap:6px;width:100%;text-align:left;padding:16px 10px;border:none;border-bottom:1px solid var(--wb-divider);background:transparent;color:var(--wb-ink);overflow-wrap:anywhere}
+.gl-entry:hover{background:var(--wb-tint)}
+.gl-entry strong{font:600 17px var(--serif)}
+.gl-entry span{color:var(--wb-muted);line-height:1.6}
+.topbar .wb-library-nav .gl-btn{font-size:17px}
+@media(max-width:1160px){html.wb .topbar .wb-library-nav{gap:5px;margin-left:0}}
+@media(max-width:540px){.wb-library-nav .gl-btn{font-size:13px;padding:5px}}

@@ -27,7 +27,7 @@ async function run(){
   page.setDefaultTimeout(10000);
   await page.route('**/*',route=>{
    const u=new URL(route.request().url());
-   if(u.origin!=='http://localhost'||!/^\/(?:[a-z0-9_./-]+\.(js|css|html))?$/i.test(u.pathname))return route.abort();
+   if(u.origin!=='http://localhost'||!/^\/(?:[a-z0-9_./-]+\.(js|css|html|png))?$/i.test(u.pathname))return route.abort();
    return route.fulfill({path:path.join(root,u.pathname==='/'?'index.html':u.pathname.slice(1))});
   });
   await page.goto('http://localhost/');
@@ -51,6 +51,25 @@ async function run(){
     line.paddingLeft===display.paddingLeft&&
     getComputedStyle(mirror.querySelector('span')).color==='rgb(189, 65, 65)';
   });
+  await page.getByRole('button',{name:'对读',exact:true}).click();
+  await page.waitForSelector('.gl-dual .gl-bar');
+  assert(await page.locator('#pdfTranslateRun').isVisible());
+  const translated=page.locator('.gl-bar input');
+  await translated.setInputFiles({name:'wrong.pdf',mimeType:'application/pdf',buffer:fixture(2)});
+  await page.waitForFunction(()=>document.querySelector('.gl-bar span').textContent.includes('页数'));
+  await translated.setInputFiles({name:'translated.pdf',mimeType:'application/pdf',buffer:fixture(30)});
+  await page.waitForSelector('.gl-output canvas');
+  await page.evaluate(()=>pdfFlow.jump(6));
+  await page.waitForFunction(()=>document.querySelector('.gl-page[data-n="6"] canvas')&&document.querySelector('.gl-output').scrollTop>100);
+  assert.equal(await field.inputValue(),note);
+  await page.click('.gl-modes button:last-child');
+  assert(!(await field.isVisible()));
+  await page.click('.gl-modes button:last-child');
+  await page.getByRole('button',{name:'研读',exact:true}).click();
+  await page.waitForTimeout(300);
+  assert.equal(await page.evaluate(()=>readingPage),6);
+  assert.equal(await field.inputValue(),note);
+  await page.evaluate(()=>pdfFlow.jump(1));
   await page.locator('#editor [data-tab="ideas"]').click();
   assert(!(await field.isVisible()));
   await page.getByRole('button',{name:'笔记',exact:true}).first().click();

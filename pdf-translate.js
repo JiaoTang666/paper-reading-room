@@ -49,7 +49,8 @@ $('#pdfTranslateRun').onclick=async()=>{
    const url=URL.createObjectURL(new Blob([file],{type:'application/pdf'}));pdfTranslateUrls.push(url);
    const row=document.createElement('div'),open=document.createElement('a'),download=document.createElement('a');
    open.href=url;open.target='_blank';open.rel='noopener noreferrer';open.textContent='打开'+label;
-   download.href=url;download.download=name;download.textContent='下载';row.append(open,document.createTextNode(' · '),download);results.append(row)
+   download.href=url;download.download=name;download.textContent='下载';row.append(open,document.createTextNode(' · '),download);results.append(row);
+   if(name==='translated-mono.pdf')window.guanlanTranslation?.(file,doc)
   }
   $('#pdfTranslateStatus').textContent='已生成。双语版按原页与译页交替排列；未选中的页面保持原文。请核对公式、表格及译文。';
  }catch(e){clearPdfTranslation();$('#pdfTranslateStatus').textContent=e instanceof TypeError?'连接中断：请确认本机助手仍在运行。翻译可能仍在后台进行，请稍后再试。':'翻译未完成：'+(e.message||'请重试。')}

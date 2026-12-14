@@ -171,6 +171,32 @@
    }
   }
  }
+ // Build these lists only when opened. They reference the original library records.
+ const journal=dialog('glJournal','手札');
+ function showJournal(history){
+  journal.heading.textContent=history?'足迹 · 最近阅读':'手札 · 阅读笔记';
+  const stamp=history?'lastReadAt':'updated';
+  const items=papers.filter(p=>history?p.lastReadAt:p.freeNote||p.highlight||p.summary||p.cards?.length)
+   .sort((a,b)=>(b[stamp]||0)-(a[stamp]||0));
+  journal.content.replaceChildren();
+  if(!items.length)journal.content.textContent=history?'打开论文后，这里会记录阅读足迹。':'写下自由记录或论文亮点后，就能在这里回顾。';
+  for(const p of items){
+   const item=control('',()=>{
+    journal.element.close();
+    if(history)void startPaper(p.id);
+    else openDetails(p.id,'notes');
+   },'gl-entry');
+   const title=document.createElement('strong'),hint=document.createElement('span');
+   title.textContent=p.title||p.pdfName||'未命名论文';
+   hint.textContent=history?new Date(p.lastReadAt).toLocaleString()+' · 第 '+(p.readingState?.page||p.pdfPage||1)+' 页':
+    (p.freeNote||p.highlight||p.summary||'查看摘录').slice(0,120);
+   item.append(title,hint);journal.content.append(item);
+  }
+  journal.element.showModal();
+ }
+ const notesIndex=control('手札',()=>showJournal(false),'gl-btn');
+ navigation.querySelector('[data-view=library]').after(notesIndex);
+ navigation.append(control('足迹',()=>showJournal(true),'gl-btn'));
  const paperActions=document.createElement('div');paperActions.id='wbPaperActions';
  paperActions.className='wb-paper-actions';paperActions.hidden=true;
  paperActions.setAttribute('role','group');paperActions.setAttribute('aria-label','论文操作');
@@ -351,7 +377,7 @@
   if(!aiConfig){
    const hint=$('#aiConfigHint');
    void prepareAiService().then(()=>{
-    if(!aiConfig)hint.textContent='当前无法连接本机服务，请确认纸间仍在运行。';
+    if(!aiConfig)hint.textContent='当前无法连接本机服务，请确认观澜仍在运行。';
    });
   }
  }
