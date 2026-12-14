@@ -115,3 +115,36 @@ html.wb .gl-dual #editor .edit-body{padding-top:6px}
 .topbar .wb-library-nav .gl-btn{font-size:17px}
 @media(max-width:1160px){html.wb .topbar .wb-library-nav{gap:5px;margin-left:0}}
 @media(max-width:540px){.wb-library-nav .gl-btn{font-size:13px;padding:5px}}
+/* Web reading: a single translation action, with feedback near the selection. */
+html.wb #aiDialog :is(.ai-actions[hidden],[data-ai-task][hidden],.gl-btn[hidden],#translationCompare[hidden]){display:none!important}
+html.wb #aiDialog .ai-body .translation-actions{justify-content:flex-end;margin:0 0 6px;gap:4px}
+html.wb #aiDialog .translation-actions button{background:none;border:none;min-height:26px;padding:3px 7px;color:var(--wb-muted)}
+html.wb #aiDialog .translation-actions button:hover{background:var(--wb-tint);color:var(--wb-accent)}
+html.wb #aiDialog .ai-body #aiSource{min-height:90px;height:16dvh;line-height:1.65}
+html.wb #aiDialog .ai-body #aiResult{min-height:155px;height:29dvh;background:var(--wb-paper);font:17px/1.9 var(--serif);color:var(--wb-ink)}
+#aiDialog #aiStatus{overflow-wrap:anywhere}
+#aiDialog[data-translation=error] #aiStatus{color:#9f3124}
+#aiDialog .ai-actions:has([data-ai-task]){position:relative;padding-bottom:5px}
+#aiDialog[data-translation=busy] .ai-actions:has([data-ai-task]):after{
+ content:"";position:absolute;bottom:0;left:0;right:0;height:2px;background:linear-gradient(90deg,transparent,var(--wb-accent),transparent) 0 0/50% 100% no-repeat
+}
+#aiDialog[data-translation=busy] #aiResult{opacity:.58}
+#aiDialog[data-translation=busy] #aiStop{display:inline-flex}
+#aiDialog #aiStop[hidden]{display:none!important}
+#aiDialog .ai-actions:has(#aiSave){justify-content:flex-end}
+#aiDialog .gl-bar span{font-size:14px}
+@media(prefers-reduced-motion:no-preference){
+ .gl-rings{position:absolute;left:48.5%;top:75%;width:13%;height:10%;transform:translate(-50%,-50%);pointer-events:none;z-index:-1}
+ .gl-rings:before,.gl-rings:after{content:"";position:absolute;inset:0;border-radius:50%;border:1px solid #4579757a;box-shadow:0 1px 1px white;animation:gl-water 6s ease-out infinite}
+ .gl-rings:after{animation-delay:-3s}
+ @keyframes gl-water{from{transform:scale(.3);opacity:0}20%{opacity:.9}to{transform:scale(1.7);opacity:0}}
+ .wb-resume:before,.wb-empty:before{animation:gl-mist 18s ease-in-out infinite alternate}
+ @keyframes gl-mist{to{background-size:100% 100%,106% auto}}
+ #aiDialog[data-translation=busy] .ai-actions:has([data-ai-task]):after{animation:gl-flow 1.4s linear infinite}
+ @keyframes gl-flow{from{background-position:-100% 0}to{background-position:200% 0}}
+ .selection-tools:not([hidden]){animation:gl-appear .16s ease-out}
+ #aiDialog[data-translation=done] #aiResult{animation:gl-enter .3s ease-out}
+ .wb-active-panel#aiDialog:not(.hidden) .ai-body{animation:gl-enter .22s ease-out}
+ @keyframes gl-appear{from{opacity:0;translate:0 5px}}
+}
+@media(max-width:760px){.gl-rings{display:none}.wb-resume:before,.wb-empty:before{animation:none}}

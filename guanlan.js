@@ -11,6 +11,7 @@
  for(const el of [hero,$('.wb-empty')]){
   const verse=document.createElement('aside');
   verse.className='gl-verse';verse.innerHTML='观水有术<br>必观其澜';verse.title='《孟子·尽心上》';el.append(verse);
+  const rings=document.createElement('i');rings.className='gl-rings';rings.setAttribute('aria-hidden','true');el.append(rings);
   el.addEventListener('pointermove',e=>{
    if(e.pointerType==='mouse')el.style.setProperty('--drift',((e.clientX/innerWidth-.5)*12)+'px');
   });
@@ -43,6 +44,29 @@
  const output=document.createElement('div');output.className='gl-output';output.tabIndex=0;
  const box=$('#pdfTranslateEngine').closest('details');
  bar.append(status,sync,load,tools,input);ai.prepend(bar,output);modes.append(dockBtn);
+ // Keep a single primary action in the reading pane.
+ const body=ai.querySelector('.ai-body'),head=ai.querySelector('.dialog-head h2');
+ head.textContent='论文翻译';
+ const sourceInput=$('#aiSource'),result=$('#aiResult');
+ sourceInput.placeholder='选取 PDF 原文，或粘贴要翻译的段落';
+ result.placeholder='译文将显示在这里';
+ result.closest('label').querySelector('span').textContent='中文译文';
+ $('#translatePage').textContent='提取本页';
+ $('#translateSelection').textContent='使用选区';
+ $('#aiStop').textContent='取消';
+ $('#aiSettings .ai-settings-body').append($('#aiConnectLocal'));
+ $('#translationCompare').hidden=true;
+ ai.querySelector('[data-ai-task=explain]').hidden=true;
+ ai.querySelector('[data-ai-task=pdfmath_google]').hidden=true;
+ const copy=button('复制译文',async()=>{
+  if(!result.value.trim())return;
+  try{await navigator.clipboard.writeText(result.value);toast('已复制译文')}
+  catch{result.focus();result.select();toast('已选中译文，请用复制快捷键')}
+ });
+ const actions=$('#aiSave').parentElement;actions.prepend(copy);
+ function refreshActions(){actions.hidden=!result.value.trim()||aiBusy}
+ new MutationObserver(refreshActions).observe(ai,{attributes:true,attributeFilter:['data-translation','aria-busy']});
+ result.addEventListener('input',refreshActions);refreshActions();
  const grip=document.createElement('div');grip.className='gl-grip';grip.tabIndex=0;grip.role='separator';
  grip.setAttribute('aria-label','调整笔记高度');grip.setAttribute('aria-orientation','horizontal');
  $('#workbenchNotes').prepend(grip);
@@ -51,9 +75,9 @@
  sync.setAttribute('aria-pressed','true');
  const oldShow=window.paperWorkbench.showTranslation;
  window.paperWorkbench.showTranslation=function(){
-  oldShow.call(this);
+  oldShow.call(this);body.scrollTop=0;
   if(paired){
-   showTools(true);
+   showTools(true);box.open=false;
    ai.querySelector('.ai-body').append(box);
    ai.querySelector('.ai-body').scrollTop=0;
   }
@@ -67,7 +91,10 @@
  grip.onpointermove=e=>{if(grip.hasPointerCapture(e.pointerId))resize(ws.getBoundingClientRect().bottom-e.clientY)};
  grip.onkeydown=e=>{if(['ArrowUp','ArrowDown'].includes(e.key)){e.preventDefault();resize($('#workbenchNotes').clientHeight+(e.key==='ArrowUp'?24:-24))}};
  function showTools(on){
-  ws.classList.toggle('gl-tools',on);tools.textContent=on&&doc?'查看译文':'翻译工具';
+  ws.classList.toggle('gl-tools',on);
+  tools.hidden=!doc;sync.hidden=!doc||on;
+  tools.textContent=on?'查看译文':'翻译工具';
+  ai.classList.toggle('gl-translated',!!doc);
   if(on){
    box.open=true;
    ai.querySelector('.ai-body').prepend(box);
@@ -81,7 +108,7 @@
   fold(false);
   if(on){setTab('notes');showTools(!doc);if(doc)requestAnimationFrame(follow)}
   else {
-   ws.classList.remove('gl-tools');
+   ws.classList.remove('gl-tools');box.open=false;
    ai.querySelector('.ai-body').append(box);
    ai.scrollTop=0;
   }

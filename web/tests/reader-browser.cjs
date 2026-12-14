@@ -51,6 +51,51 @@ async function run(){
     line.paddingLeft===display.paddingLeft&&
     getComputedStyle(mirror.querySelector('span')).color==='rgb(189, 65, 65)';
   });
+  // Translation regressions use a local stub. No provider or personal library is accessed.
+  let requests=0,reply='success';
+  await page.route('https://translator.invalid/**',async route=>{
+   requests++;
+   const payload=route.request().postDataJSON();
+   const json=reply==='incomplete'?{status:'incomplete',output_text:'partial'}:
+    payload.input?{status:'completed',output:[{type:'message',content:[{type:'output_text',text:'响应译文'}]}]}:
+    {choices:[{message:{content:'聊天译文'},finish_reason:'stop'}]};
+   if(reply==='slow')await new Promise(resolve=>setTimeout(resolve,350));
+   await route.fulfill({json,headers:{'Access-Control-Allow-Origin':'*'}}).catch(()=>{});
+  });
+  await page.evaluate(()=>{
+   aiTabConfig={model:'fixture',key:'fake-test-key',base:'https://translator.invalid/v1',mode:'responses'};
+   translateExcerpt('Original text',1);
+  });
+  const result=page.locator('#aiResult');
+  await page.waitForSelector('#aiDialog[data-translation=done]');
+  assert.equal(await result.inputValue(),'响应译文');
+  assert.equal(requests,1);
+  assert(!(await page.locator('[data-ai-task=pdfmath_google]').isVisible()));
+  assert(await page.locator('#aiSave').isVisible());
+  reply='incomplete';
+  await page.click('[data-ai-task=translate]');
+  await page.waitForSelector('#aiDialog[data-translation=error]');
+  assert.equal(await result.inputValue(),'响应译文');
+  reply='slow';
+  await page.click('[data-ai-task=translate]');
+  await page.click('#aiStop');
+  await page.waitForSelector('#aiDialog[data-translation=error]');
+  assert.equal(await result.inputValue(),'响应译文');
+  reply='success';
+  await page.evaluate(()=>{aiTabConfig.mode='chat'});
+  await page.click('[data-ai-task=translate]');
+  await page.waitForSelector('#aiDialog[data-translation=done]');
+  assert.equal(await result.inputValue(),'聊天译文');
+  await page.evaluate(()=>{
+   aiTabConfig=null;browserReady=true;
+   Object.defineProperty(window,'Translator',{configurable:true,value:{create:async()=>({
+    translate:async()=>'浏览器译文',destroy(){}
+   })}});
+   translateExcerpt('Test local translation',1);
+  });
+  await page.waitForFunction(()=>document.querySelector('#aiResult').value==='浏览器译文');
+  await page.evaluate(()=>{browserReady=false;delete window.Translator});
+  await page.getByRole('button',{name:'笔记',exact:true}).first().click();
   await page.getByRole('button',{name:'对读',exact:true}).click();
   await page.waitForSelector('.gl-dual .gl-bar');
   assert(await page.locator('#pdfTranslateRun').isVisible());
