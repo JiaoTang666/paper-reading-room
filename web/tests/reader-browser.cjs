@@ -198,6 +198,33 @@ async function run(){
   }),[0,'校订结果','已从本地读取',true])
   await page.keyboard.press('Escape');
   assert(!(await page.locator('#aiDialog').isVisible()));
+  await page.goto('http://localhost/index.html?mode=developer')
+  await page.evaluate(()=>developerReady)
+  await page.evaluate(async()=>{
+   $('#ownKey').value='sk-test-only'
+   await $('#ownClear').previousElementSibling.onclick()
+  })
+  await page.reload()
+  assert.deepEqual(await page.evaluate(async()=>{
+   await developerReady
+   const original=fetch;let sent=false
+   try{
+    window.confirm=()=>true
+    window.fetch=async(url,init)=>{
+     sent=url.hostname==='dashscope.aliyuncs.com'&&init.headers.Authorization==='Bearer sk-test-only'
+     return Response.json({choices:[{finish_reason:'stop',message:{content:'ok'}}]})
+    }
+    await translatePersonal('demo',new AbortController().signal)
+    return [sent,$('#ownKey').value,$('#ownOn').checked]
+   }finally{window.fetch=original}
+  }),[true,'',true])
+  await page.goto('http://localhost/')
+  assert.equal(await page.evaluate(()=>developerKey),'')
+  await page.goto('http://localhost/index.html?mode=developer')
+  await page.evaluate(async()=>{await developerReady;await $('#ownClear').onclick()})
+  await page.goto('http://localhost/index.html?mode=developer')
+  await page.reload()
+  assert.equal(await page.evaluate(async()=>{await developerReady;return developerKey}),'')
   assert.deepEqual(errors,[]);console.log('Passed browser navigation, search, cross-page selection and return to source.');
  }finally{await browser.close()}
 }

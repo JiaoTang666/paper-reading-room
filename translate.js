@@ -56,8 +56,95 @@ $('#ownProvider').onchange()
 $('#ownBase').oninput=()=>{$('#ownKey').value=''}
 $('#ownKey').oninput=()=>{$('#ownOn').checked=true}
 $('#ownClear').onclick=()=>{$('#ownKey').value='';$('#ownOn').checked=false;apiChanged();personalApi.open=false}
+// Personal launch mode only. Never put credentials into URLs, notes or backups.
+const developerMode=new URLSearchParams(location.search).get('mode')==='developer'
+let developerKey=''
+const developerReady=(async()=>{
+ if(!developerMode)return
+ const field=$('#ownKey'),enabled=$('#ownOn'),provider=$('#ownProvider')
+ const [base,model]=presets[0]
+ const summary=personalApi.querySelector('summary'),hint=personalApi.querySelector('small')
+ const clear=$('#ownClear'),save=document.createElement('button')
+ save.type='button';save.textContent='在此浏览器保存千问密钥'
+ clear.before(save)
+ clear.textContent='忘记密钥并退出'
+ summary.textContent='开发者入口 · 配置千问'
+ hint.textContent='仅在自己信任的浏览器中保存。此浏览器的使用者和同源网页可使用密钥。费用由个人账户承担。'
+ field.placeholder='首次使用请填写百炼 API Key'
+ provider.disabled=true
+ $('#ownModel').readOnly=true
+ enabled.checked=true
+ apiChanged()
+ let revision=0
+ personalApi.addEventListener('input',()=>revision++)
+ async function vault(action){
+  const db=await new Promise((resolve,reject)=>{
+   const req=indexedDB.open('guanlan-personal-v1',1)
+   req.onupgradeneeded=()=>req.result.createObjectStore('vault')
+   req.onsuccess=()=>resolve(req.result)
+   req.onerror=()=>reject(req.error)
+  })
+  try{
+   return await new Promise((resolve,reject)=>{
+    const tx=db.transaction('vault','readwrite')
+    tx.onabort=()=>reject(tx.error)
+    const req=action(tx.objectStore('vault'))
+    tx.oncomplete=()=>resolve(req.result)
+   })
+  }finally{db.close()}
+ }
+ function activate(value){
+  developerKey=value
+  field.value=''
+  field.placeholder='已保存 · 输入新密钥可替换'
+  enabled.checked=true
+  personalApi.open=false
+  summary.textContent='开发者 · 千问已就绪'
+  apiChanged()
+  $('#deepOpen').textContent='千问翻译 · 个人'
+ }
+ save.onclick=async()=>{
+  const value=field.value.trim()
+  if(!/^sk-[^\s]+$/.test(value))return toast('请填写百炼 API Key')
+  const version=++revision
+  save.disabled=clear.disabled=true
+  try{
+   const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt'])
+   const iv=crypto.getRandomValues(new Uint8Array(12))
+   const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv},key,new TextEncoder().encode(value))
+   if(version!==revision)return
+   await vault(store=>store.put({key,iv,ciphertext},'qwen'))
+   if(version===revision){activate(value);toast('已保存，下次从开发者入口打开即可')}
+  }catch{toast('浏览器未能保存密钥，可在本次页面使用')}
+  finally{save.disabled=clear.disabled=false}
+ }
+ clear.onclick=async()=>{
+  revision++
+  activeTranslation?.abort()
+  developerKey=field.value=''
+  enabled.checked=false;apiChanged()
+  summary.textContent='开发者入口 · 配置千问'
+  field.placeholder='填写百炼 API Key'
+  try{
+   await vault(store=>store.delete('qwen'))
+   history.replaceState(null,'',location.pathname+location.hash)
+   provider.disabled=false;$('#ownModel').readOnly=false
+   save.remove();personalApi.open=false
+   summary.textContent='使用自己的 API'
+   hint.textContent='新输入的密钥仅本次页面有效。'
+   toast('此浏览器保存的密钥已移除')
+  }catch{toast('删除未完成，请重试')}
+ }
+ try{
+  const record=await vault(store=>store.get('qwen'))
+  if(!record){if(!revision)personalApi.open=true;return}
+  const plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:record.iv},record.key,record.ciphertext)
+  if(!revision&&$('#ownBase').value===base&&$('#ownModel').value===model)activate(new TextDecoder().decode(plain))
+ }catch{personalApi.open=true;toast('无法读取本机密钥，请重新填写')}
+})()
 async function translatePersonal(source,signal){
- const key=$('#ownKey').value.trim(),model=$('#ownModel').value.trim()
+ const model=$('#ownModel').value.trim()
+ const key=$('#ownKey').value.trim()||($('#ownBase').value===presets[0][0]&&model===presets[0][1]?developerKey:'')
  let url
  try{url=new URL($('#ownBase').value.trim())}catch{return {error:'请填写完整的 HTTPS 接口地址。'}}
  if(url.protocol!=='https:'||url.search||url.hash||url.username||url.password||!key||!model)return {error:'请核对 HTTPS 接口、模型和密钥。'}
@@ -197,6 +284,7 @@ $('#tmSave').onclick=async()=>{
  }catch{toast('校订未保存，请检查本地存储')}
 }
 async function translateInPlace(force=false){
+ if(developerMode)await developerReady
  const input=$('#aiSource'),output=$('#aiResult'),status=$('#aiStatus')
  const text=input.value.trim(),owner=selected,original=output.value
  if(!text)return toast('请先选择或粘贴原文')
