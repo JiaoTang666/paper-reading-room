@@ -23,6 +23,12 @@ async function buildFullBackup(snapshot){
   files.push({paperId:p.id,path,name:String(file.name||p.pdfName||'论文.pdf').slice(0,255),size:bytes.byteLength,sha256:await backupDigest(bytes)});archive[path]=bytes;
  }
  const manifest={format:FULL_BACKUP_FORMAT,version:FULL_BACKUP_VERSION,createdAt:new Date().toISOString(),papers:snapshot,files};
+ if(window.translationMemory){
+  manifest.translations=[];
+  for(const paper of snapshot){
+   for(const {id,...entry} of await window.translationMemory.list(paper.id))manifest.translations.push(entry);
+  }
+ }
  const meta=fflate.strToU8(JSON.stringify(manifest));if(meta.length>FULL_BACKUP_MANIFEST_MAX||total+meta.length>FULL_BACKUP_MAX)throw Error('笔记或文件总量超过 200 MB，请先导出笔记 JSON 并保留 PDF 原件。');
  archive['manifest.json']=meta;
  return {archive,files,missing};
@@ -88,6 +94,8 @@ async function restoreFullBackup(data){
   papers=previous;try{await writeBackupFiles(staged,true)}catch{throw Error('笔记未能保存，临时文件清理失败；原有论文未被覆盖。')}
   throw Error('笔记未能保存，已撤销新导入的 PDF；原有论文未被覆盖。');
  }
+ try{await window.translationMemory?.restore(data.manifest.translations,idMap)}
+ catch{render();throw Error('论文和笔记已恢复，但译藏未能写入。请检查浏览器存储空间。')}
  render();return {papers:imported.length,pdfs:staged.length};
 }
 async function exportCompleteBackup(){

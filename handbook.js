@@ -129,6 +129,7 @@
   if(seed){Object.assign(current,seed);items.unshift(current);edit(current);persistNotes()}
   title.focus();title.select()
  }
+ window.collectTranslation=enter
  const open=document.createElement('button');open.className='gl-btn';open.textContent='拾墨';open.id='kbOpen';
  open.onclick=()=>enter();$('.topbar .brand').after(open);
  find('#kbNew').onclick=()=>add();

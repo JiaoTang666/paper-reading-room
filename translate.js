@@ -6,7 +6,7 @@ function setAiSource(text,page,anchor=null){
  if(text.length>8000){toast('请分段选取，每次最多 8000 字');return}
  const input=$('#aiSource'),result=$('#aiResult');
  if(input.value!==text||excerptPage!==page){
-  if(result.value.trim()&&!confirm('切换原文将清空尚未保存的译文，继续吗？'))return;
+  if(result.value.trim()&&result.value!==window.savedTranslation?.()&&!confirm('切换原文将清空尚未保存的译文，继续吗？'))return;
   activeTranslation?.abort();result.value='';
  }
  input.value=text;excerptPage=page;excerptAnchor=anchor?.quote===text.trim()?anchor:null;
@@ -71,48 +71,205 @@ async function translatePersonal(source,signal){
  const choice=(await r.json()).choices?.[0]
  return choice?.finish_reason==='stop'&&typeof choice.message?.content==='string'&&choice.message.content.trim()?{text:choice.message.content.trim()}:{error:'译文没有完整返回，请缩短选段再试。'}
 }
-async function translateInPlace(){
+const translationMemory=window.translationMemory=(()=>{
+ let connection
+ function database(){
+  if(!connection)connection=new Promise((resolve,reject)=>{
+   const req=indexedDB.open('guanlan-translations',1)
+   req.onupgradeneeded=()=>req.result.createObjectStore('entries',{keyPath:'id'}).createIndex('paper','paper')
+   req.onerror=()=>reject(req.error)
+   req.onsuccess=()=>resolve(req.result)
+  }).catch(e=>{connection=null;throw e})
+  return connection
+ }
+ async function run(mode,action){
+  const db=await database()
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('entries',mode)
+   tx.onabort=()=>reject(tx.error)
+   tx.oncomplete=()=>resolve(request?.result)
+   let request
+   try{request=action(tx.objectStore('entries'))}catch(e){tx.abort();reject(e)}
+  })
+ }
+ const normalize=s=>s.replace(/\u00ad\s*\n/g,'').replace(/\s+/g,' ').trim()
+ const key=(paper,model,text)=>JSON.stringify([paper,model,normalize(text)])
+ const list=paper=>run('readonly',store=>store.index('paper').getAll(paper))
+ async function put(entries){
+  if(entries.length)await run('readwrite',store=>entries.forEach(row=>store.put(row)))
+ }
+ async function restore(rows,ids){
+  if(!Array.isArray(rows))return
+  const entries=[]
+  for(const r of rows){
+   const paper=ids.get(r?.paper)
+   if(!paper||typeof r.text!=='string'||!r.text.trim()||r.text.length>8000||
+      typeof r.translation!=='string'||!r.translation.trim()||typeof r.model!=='string')continue
+   const page=Number.isSafeInteger(r.page)&&r.page>0?r.page:null
+   let sourceAnchor=null
+   try{if(page&&r.sourceAnchor&&validPdfSourceAnchor(r.sourceAnchor,page,r.text))sourceAnchor=r.sourceAnchor}catch{}
+   entries.push({paper,page,sourceAnchor,id:key(paper,r.model,r.text),text:r.text,model:r.model,
+    translation:r.translation,time:Number(r.time)||0,star:!!r.star,edited:!!r.edited})
+  }
+  await put(entries)
+ }
+ return {key,list,put,restore,get:id=>run('readonly',store=>store.get(id))}
+})()
+let lastTranslation=null
+window.savedTranslation=()=>lastTranslation?.translation
+const archivePanel=document.createElement('details')
+archivePanel.id='translationArchive'
+archivePanel.innerHTML='<summary>译藏</summary><div><button type="button" id="tmForce">整段重译</button><button type="button" id="tmSave">保存校订</button></div><input type="search" placeholder="搜索本篇原文、译文或页码" aria-label="搜索本篇译藏"><label><input type="checkbox"> 只看收藏</label><section></section>'
+$('#aiStatus').after(archivePanel)
+const archiveList=archivePanel.querySelector('section')
+let archiveVersion=0
+async function showTranslations(){
+ const paper=selected,version=++archiveVersion
+ if(!archivePanel.open||!paper)return
+ let rows
+ try{rows=await translationMemory.list(paper)}catch{archiveList.textContent='无法读取本地译藏';return}
+ if(version!==archiveVersion||paper!==selected)return
+ const query=archivePanel.querySelector('[type=search]').value.trim().toLowerCase()
+ const stars=archivePanel.querySelector('[type=checkbox]').checked
+ archiveList.replaceChildren()
+ for(const row of rows.sort((a,b)=>b.time-a.time)){
+  const page=row.page?'第 '+row.page+' 页':'粘贴原文'
+  if((stars&&!row.star)||![page,row.text,row.translation].join(' ').toLowerCase().includes(query))continue
+  const item=document.createElement('details'),title=document.createElement('summary')
+  title.textContent=(row.star?'★ ':'')+page+' · '+row.text.slice(0,36)
+  item.append(title)
+  item.ontoggle=()=>{
+   if(!item.open||item.children.length>1)return
+   const original=document.createElement('p'),edit=document.createElement('textarea')
+   original.textContent=row.text
+   edit.value=row.translation;edit.setAttribute('aria-label','校订译文')
+   item.append(original,edit)
+   function button(label,fn){
+    const b=document.createElement('button')
+    b.type='button';b.textContent=label
+    b.onclick=async()=>{
+     if(selected!==paper)return
+     try{await fn(b)}catch{toast('操作未完成，请检查本地存储')}
+    }
+    item.append(b)
+   }
+   if(row.page)button('定位原文',()=>locatePaperCard(row))
+   button(row.star?'取消收藏':'收藏',async b=>{
+    const fresh=await translationMemory.get(row.id)
+    fresh.star=!fresh.star
+    await translationMemory.put([fresh])
+    b.textContent=fresh.star?'取消收藏':'收藏'
+    title.textContent=(fresh.star?'★ ':'')+page+' · '+row.text.slice(0,36)
+    if(stars&&!fresh.star)item.remove()
+   })
+   button('保存校订',async()=>{
+    if(!edit.value.trim())return toast('译文不能为空')
+    const fresh=await translationMemory.get(row.id)
+    fresh.translation=edit.value.trim();fresh.edited=true;fresh.time=Date.now()
+    await translationMemory.put([fresh])
+    if(lastTranslation?.id===row.id&&$('#aiResult').value===lastTranslation.translation){
+     lastTranslation=fresh;$('#aiResult').value=fresh.translation
+    }
+    toast('校订已保存')
+   })
+   button('记入拾墨',()=>window.collectTranslation({title:(getPaper()?.title||'论文')+' · '+page,text:row.text+'\n\n'+edit.value,topic:'译藏'}))
+  }
+  archiveList.append(item)
+ }
+ if(!archiveList.children.length)archiveList.textContent=stars||query?'没有匹配的译文':'本篇译文会自动保存在这里'
+}
+window.resetTranslationArchive=()=>{
+ lastTranslation=null;archiveVersion++;archivePanel.open=false;archiveList.replaceChildren()
+ archivePanel.querySelector('[type=search]').value=''
+ archivePanel.querySelector('[type=checkbox]').checked=false
+}
+archivePanel.ontoggle=showTranslations
+archivePanel.oninput=e=>{if(e.target.tagName==='INPUT')showTranslations()}
+$('#tmForce').onclick=()=>translateInPlace(true)
+$('#tmSave').onclick=async()=>{
+ const row=lastTranslation,translation=$('#aiResult').value.trim()
+ if(!row||row.paper!==selected||row.text!==$('#aiSource').value.trim()||!translation)return toast('请先翻译当前原文')
+ try{
+  const saved={...row,translation,edited:true,time:Date.now(),star:!!(await translationMemory.get(row.id))?.star}
+  await translationMemory.put([saved])
+  if(row===lastTranslation)lastTranslation=saved
+  showTranslations();toast('校订已保存')
+ }catch{toast('校订未保存，请检查本地存储')}
+}
+async function translateInPlace(force=false){
  const input=$('#aiSource'),output=$('#aiResult'),status=$('#aiStatus')
  const text=input.value.trim(),owner=selected,original=output.value
  if(!text)return toast('请先选择或粘贴原文')
  if(text.length>8000)return toast('请分段选取，每次最多 8000 字')
- const target=await qwenEndpointReady
- if(owner!==selected||text!==input.value.trim())return
- const own=$('#ownOn').checked
- if(!own&&!target){status.textContent='请打开朋友分享的体验链接，或在下方使用自己的 API。未发送原文。';return toast(status.textContent)}
- if(original.trim()&&!confirm('翻译成功后替换当前译文？'))return
- if(!own&&!acceptedTranslation){
-  acceptedTranslation=confirm('将选中的文字经观澜后台发送至阿里云百炼 Qwen3.8-Flash 翻译。仅记录 IP 摘要和用量。不会上传 PDF 文件或笔记。本标签页后续翻译沿用此选择。继续吗？')
-  if(!acceptedTranslation)return
- }
+ if(original.trim()&&original!==lastTranslation?.translation&&!confirm('翻译成功后替换当前未保存的校订？'))return
  activeTranslation?.abort()
- const job=activeTranslation=new AbortController()
- status.textContent='正在翻译…'
- const source=text.replace(/\u00ad\s*\n/g,'').replace(/([^\n])\n(?!\n)/g,'$1 ')
+ const job=activeTranslation=new AbortController(),own=$('#ownOn').checked
  const current=()=>!job.signal.aborted&&job===activeTranslation&&owner===selected&&text===input.value.trim()&&output.value===original
+ const page=excerptPage,anchor=excerptAnchor
+ status.textContent='正在翻译…'
  try{
+  const target=await qwenEndpointReady
+  let model='qwen3.8-flash'
   if(own){
-   const result=await translatePersonal(source,job.signal)
-   if(current()){if(result.text)output.value=result.text;status.textContent=result.error||'个人 API · 已翻译，请核对公式和术语。'}
-   return
+   const base=$('#ownBase').value.trim().replace(/\/+$/,'')
+   const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(base))
+   model='personal:'+Array.from(new Uint8Array(digest)).join('.')+':'+$('#ownModel').value.trim()
   }
-  const res=await fetch(target,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({texts:[source]}),signal:AbortSignal.any([job.signal,AbortSignal.timeout(35000)])})
-  const data=await res.json()
+  const makeRow=source=>({paper:owner,model,text:source,page,sourceAnchor:source===text?anchor:null,
+   time:Date.now(),id:translationMemory.key(owner,model,source)})
+  const read=row=>translationMemory.get(row.id).catch(()=>null)
+  const whole=makeRow(text),prior=await read(whole)
   if(!current())return
-  if(!res.ok||!data.translated?.[0]){
-   if(['IP_LIMIT','POOL_LIMIT'].includes(data.error))personalApi.open=true
-   status.textContent=({IP_LIMIT:'体验额度不足，可使用自己的 API。',POOL_LIMIT:'共享额度不足，可使用自己的 API。',MONTH_LIMIT:'本月翻译额度已用完',DAY_LIMIT:'今日翻译额度已用完',RATE_LIMIT:'请求频繁，请稍后重试',PARTIAL:'译文不完整，请缩短选区',DISABLED:'千问后台尚未配置完成，未调用模型。',AUTH:'百炼密钥需要更新',DENIED:'请检查百炼模型权限及余额'})[data.error]||'翻译失败，请稍后重试'
-   return
+  if(force&&prior?.edited&&!confirm('整段重译会替换已校订的译文，继续吗？'))return
+  const pieces=force||prior?[text]:text.split(/\r?\n(?:[ \t]*\r?\n)+/).map(s=>s.trim()).filter(Boolean)
+  const results=new Map()
+  let hits=0,failed=false,message=''
+  for(const piece of pieces){
+   const row=makeRow(piece)
+   const saved=row.id===whole.id?prior:results.get(row.id)||await read(row)
+   if(!current())return
+   if(saved&&!force){results.set(row.id,saved);hits++;continue}
+   if(!own&&!target){status.textContent='请打开朋友分享的体验链接，或在下方使用自己的 API。未发送原文。';return toast(status.textContent)}
+   if(!own&&!acceptedTranslation){
+    acceptedTranslation=confirm('将未翻译的文字经观澜后台发送至阿里云百炼 Qwen3.8-Flash 翻译。仅记录 IP 摘要和用量。不会上传 PDF 文件或笔记。本标签页后续翻译沿用此选择。继续吗？')
+    if(!acceptedTranslation){status.textContent='已取消发送';return}
+   }
+   const source=piece.replace(/\u00ad\s*\n/g,'').replace(/([^\n])\n(?!\n)/g,'$1 ')
+   if(own){
+    const result=await translatePersonal(source,job.signal)
+    if(!current())return
+    if(!result.text){status.textContent=result.error;return}
+    row.translation=result.text
+    message='个人 API · 已翻译'
+   }else{
+    const res=await fetch(target,{method:'POST',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',headers:{'Content-Type':'application/json'},body:JSON.stringify({texts:[source]}),signal:AbortSignal.any([job.signal,AbortSignal.timeout(35000)])})
+    const data=await res.json()
+    if(!current())return
+    if(!res.ok||typeof data.translated?.[0]!=='string'||!data.translated[0].trim()){
+     if(['IP_LIMIT','POOL_LIMIT'].includes(data.error))personalApi.open=true
+     status.textContent=({IP_LIMIT:'体验额度不足，可使用自己的 API。',POOL_LIMIT:'共享额度不足，可使用自己的 API。',MONTH_LIMIT:'本月翻译额度已用完',DAY_LIMIT:'今日翻译额度已用完',RATE_LIMIT:'请求频繁，请稍后重试',PARTIAL:'译文不完整，请缩短选区',DISABLED:'千问后台尚未配置完成，未调用模型。',AUTH:'百炼密钥需要更新',DENIED:'请检查百炼模型权限及余额'})[data.error]||'翻译失败，请稍后重试'
+     return
+    }
+    row.translation=data.translated[0].trim()
+    message=Number.isFinite(data.remaining)?'可用额度约 ¥'+data.remaining.toFixed(4)+(data.remaining<=0.1?' · 余额较低':''):'Qwen3.8-Flash · 请核对公式和术语'
+   }
+   row.star=!!saved?.star
+   results.set(row.id,row)
+   try{await translationMemory.put([row])}catch{failed=true}
   }
-  output.value=data.translated[0]
-  status.textContent=Number.isFinite(data.remaining)?'可用额度约 ¥'+data.remaining.toFixed(4)+(data.remaining<=0.1?' · 余额较低':''):'Qwen3.8-Flash · 请核对公式和术语'
+  if(!current())return
+  whole.translation=pieces.map(s=>results.get(makeRow(s).id).translation).join('\n\n')
+  lastTranslation=whole
+  output.value=whole.translation
+  status.textContent=hits===pieces.length?'已从本地读取':(hits?'已复用 '+hits+' 段 · ':'')+message+(failed?' · 本地保存失败':'')
+  showTranslations()
  }catch{if(current())status.textContent=own?'暂时连不上个人接口，请检查网络和服务商是否允许浏览器直连。':'暂时无法连接翻译服务，请稍后重试'}
  finally{if(activeTranslation===job){if(!current()&&status.textContent==='正在翻译…')status.textContent='内容已变化，已忽略旧译文';activeTranslation=null}}
 }
 function translateExcerpt(text,page,anchor){
  if(setAiSource(text,page,anchor))return translateInPlace()
 }
-$('#deepOpen').onclick=translateInPlace
+$('#deepOpen').onclick=()=>translateInPlace()
 $('#aiOpen').lastChild.nodeValue='翻译选区'
 $('#aiOpen').onmousedown=e=>e.preventDefault();
 $('#aiOpen').onclick=()=>{
@@ -137,6 +294,7 @@ $('#openReader').onclick=async()=>{
  const id=selected;
  document.body.classList.add('focus-reading');
  if(id!==excerptOwner){
+  window.resetTranslationArchive?.()
   excerptOwner=id;excerptAnchor=excerptPage=null;
   $('#aiSource').value=$('#aiResult').value='';
  }

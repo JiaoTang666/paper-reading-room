@@ -217,3 +217,15 @@ body.ink-writing> :not(#knowledgeBook):not(script):not(style){visibility:hidden}
  #knowledgeBook #kbBack{font-size:13px}
 }
 @media(prefers-reduced-motion:reduce){#knowledgeBook,#knowledgeBook:before,.wb-resume:after,.wb-empty:after{animation:none!important}}
+
+#translationArchive{margin:10px 0;padding:8px 12px;border-block:1px solid #95815d38;font-size:13px;color:inherit}
+#translationArchive summary{cursor:pointer;padding:6px 0;font-weight:500;overflow-wrap:anywhere}
+#translationArchive button{font:inherit;padding:5px 9px;color:#315f53;background:#e7eee5;border:0;border-radius:6px;margin:3px 5px 5px 0;cursor:pointer}
+#translationArchive button:hover{background:#d4e4d9}
+#translationArchive input[type=search],#translationArchive textarea{display:block;width:100%;margin:7px 0;font:inherit;line-height:1.7}
+#translationArchive input[type=checkbox]{width:auto}
+#translationArchive section{display:block;max-height:42vh;overflow:auto;margin-top:6px;overscroll-behavior:contain}
+#translationArchive details{border-top:1px solid #95815d30;padding:5px 0}
+#translationArchive p{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.7}
+#translationArchive textarea{min-height:10em}
+#aiStatus{color:#386859}

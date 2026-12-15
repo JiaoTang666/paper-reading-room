@@ -94,6 +94,28 @@ async function run(){
    }finally{window.fetch=fetchBefore;window.confirm=confirmBefore}
   })
   assert.equal(await page.inputValue('#aiResult'),'个人译文')
+  assert.deepEqual(await page.evaluate(async()=>{
+   const before=fetch,ask=confirm,calls=[]
+   try{
+    window.confirm=()=>true
+    window.fetch=async(_,init)=>{
+     const source=JSON.parse(init.body).messages.at(-1).content
+     calls.push(source)
+     return Response.json({choices:[{finish_reason:'stop',message:{content:'译 '+source}}]})
+    }
+    await translateExcerpt('Alpha\n\nBeta test\n\nGamma',1)
+    await translateExcerpt('Beta\ntest\n\nGamma\n\nDelta',1)
+    await translateInPlace()
+    await translateInPlace(true)
+    await translateExcerpt('Two images / masks #1',1)
+    return calls
+   }finally{window.fetch=before;window.confirm=ask}
+  }),['Alpha','Beta test','Gamma','Delta','Beta test\n\nGamma\n\nDelta'])
+  await page.click('#translationArchive > summary')
+  await page.fill('#aiResult','校订结果')
+  await page.click('#tmSave')
+  await page.waitForFunction(async()=> (await translationMemory.list(selected)).some(x=>x.translation==='校订结果'))
+  await page.click('#translationArchive > summary')
   await page.evaluate(()=>document.querySelector('#ownClear').click())
   assert.equal(await page.inputValue('#ownKey'),'')
   await page.fill('#aiResult','译文测试');
@@ -160,6 +182,20 @@ async function run(){
   await page.getByRole('button',{name:'笔记',exact:true}).first().click();
   await page.getByRole('button',{name:'切换到翻译',exact:true}).click();
   assert(await page.locator('#aiDialog').isVisible());
+  assert.deepEqual(await page.evaluate(async()=>{
+   const before=fetch
+   let count=0
+   try{
+    window.fetch=async()=>{count++;throw Error('offline')}
+    $('#ownOn').checked=true
+    await translateExcerpt('Two images / masks #1',1)
+    const {archive}=await buildFullBackup([getPaper()])
+    const rows=readFullArchive(fflate.zipSync(archive,{level:0})).manifest.translations
+    await translationMemory.restore(rows,new Map([[selected,'copy']]))
+    return [count,$('#aiResult').value,$('#aiStatus').textContent,
+     (await translationMemory.list('copy')).some(x=>x.edited&&x.translation==='校订结果')]
+   }finally{window.fetch=before}
+  }),[0,'校订结果','已从本地读取',true])
   await page.keyboard.press('Escape');
   assert(!(await page.locator('#aiDialog').isVisible()));
   assert.deepEqual(errors,[]);console.log('Passed browser navigation, search, cross-page selection and return to source.');
